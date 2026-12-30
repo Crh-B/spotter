@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Your gym · Spotter{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>What does your gym have?</h1>
+<p class="muted small">Tap everything it has. Your gym workouts are built only from what is ticked, so nothing is planned that you cannot do there. You can change this any time under "At the gym" on the Kit page. It is shared by everyone in the house.</p>
+<form method="post" id="gymform">
+  <input type="hidden" name="kit" id="kit-json"><input type="hidden" name="then" value="{{ then }}">
+  <section class="card">
+    <div class="row2"><button type="button" class="btn ghost sm" id="gym-all">Tick everything</button><button type="button" class="btn ghost sm" id="gym-none">Clear</button></div>
+    <div id="kit-gym"></div>
+  </section>
+  <div class="savebar"><span class="muted small" id="gym-count"></span><button class="btn">{{ 'Save and see my gym workout' if then == 'next' else 'Save' }}</button></div>
+</form>
+{% endblock %}
+{% block js %}<script src="{{ asset('kit.js') }}"></script>
+<script>
+(function () {
+  var kit = {{ kit|tojson }}, box = document.getElementById('kit-json'), count = document.getElementById('gym-count'), root = document.getElementById('kit-gym');
+  function keys() { return Object.keys(kit.gear).filter(function (k) { return k.indexOf('gym_') === 0; }); }
+  function keep() { box.value = JSON.stringify(kit); var n = keys().filter(function (k) { return kit.gear[k]; }).length; count.textContent = n + ' of ' + keys().length + ' ticked'; }
+  function draw() { var n = root.cloneNode(false); root.parentNode.replaceChild(n, root); root = n; KitEditor(root, kit, { part: 'gym', onChange: keep }); keep(); }   // a fresh box each time, so taps are only listened for once
+  document.getElementById('gym-all').addEventListener('click', function () { keys().forEach(function (k) { kit.gear[k] = true; }); draw(); });
+  document.getElementById('gym-none').addEventListener('click', function () { keys().forEach(function (k) { kit.gear[k] = false; }); draw(); });
+  draw();
+})();
+</script>{% endblock %}

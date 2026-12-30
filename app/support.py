@@ -28,6 +28,7 @@ M = {
  "w_water": ("Drink some water", "a glass", "Have a glass of water now and put a bottle within reach. Take a few sips between exercises: you will lift better and feel better afterwards.", None),
  "w_weigh": ("Weigh in", "if it is a weigh-in day", "Step on the scale now, before you warm up, so every reading is taken at the same point in a session. Once or twice a week is plenty. Your session stays open while you log it.", None),
  # --- the park's machines, used to warm up for a Park session
+ "w_machine": ("Easy cardio machine", "3 minutes", "Treadmill, bike, cross-trainer or rower at an easy pace, until you feel warm and are breathing a little harder.", None),
  "w_runner": ("Free Runner", "3 minutes", "Stride at an easy pace on the park's cross-trainer, pushing and pulling the handles, until you feel warm.", None),
  "w_armbike": ("Arm bike", "1 minute each way", "Turn the handles in smooth circles, a minute forwards then a minute backwards. Wakes up the shoulders before pull-ups and dips.", None),
  "w_spinner": ("Tai chi spinner", "30 seconds each arm", "Slow, full circles of the wheel with one hand, then the other. Let the shoulder and upper back loosen.", None),
@@ -60,7 +61,7 @@ def secs(dose):
 
 
 # Warm-up and cool-down moves that are leg work or done on your feet. Left out for anyone who has switched legs off.
-LEGS = {"w_march", "w_legswing", "w_bwsquat", "w_starjump", "w_buttkick", "w_goodmorning", "w_lunge", "w_bridge", "w_runner",
+LEGS = {"w_machine", "w_march", "w_legswing", "w_bwsquat", "w_starjump", "w_buttkick", "w_goodmorning", "w_lunge", "w_bridge", "w_runner",
         "s_hipflexor", "s_quad", "s_hamstring", "s_glute", "s_calf", "s_fold", "s_dog", "r_quads", "r_glutes", "r_calves", "r_hamstrings"}
 
 
@@ -88,7 +89,9 @@ def warmup(groups, n=0, legs=2, park=None):
     """About five minutes, matched to the session. n counts sessions (a day number), so the mix changes each time.
     legs: how many leg exercises the session has. With only one, the leg share of the warm-up is one move, not two."""
     park = park or set()   # at the park, its machines do the first part of the warm-up
-    keys = ["w_water"] + ([] if park else ["w_weigh"]) + (["w_runner"] if "park_runner" in park else turn(["w_march", "w_starjump", "w_buttkick"], n)) \
+    gym, park = ("gym" in park and park), (set() if "gym" in park else park)   # a gym has mats and room like home, plus machines to get warm on
+    first = [k for k in ("gym_treadmill", "gym_bike", "gym_xtrainer", "gym_rower") if gym and k in gym]
+    keys = ["w_water"] + ([] if park or gym else ["w_weigh"]) + (["w_runner"] if "park_runner" in park else ["w_machine"] if first else turn(["w_march", "w_starjump", "w_buttkick"], n)) \
         + (["w_armbike"] if "park_armbike" in park else []) + (["w_spinner"] if "park_spinner" in park else turn(["w_armcircle", "w_armhug"], n)) \
         + ([] if park else turn(["w_catcow", "w_goodmorning", "w_birddog"], n))
     if groups & LOWER:
@@ -103,6 +106,8 @@ def warmup(groups, n=0, legs=2, park=None):
 
 
 def cooldown(groups, n=0, legs=2, park=None):
+    if park and "gym" in park:
+        park = None   # mats and space, as at home
     if park:   # no mat, bench or roller at the park: standing stretches only, using any upright post where the text says rack or wall
         keys = ["s_fold"] + (["s_lat"] if groups & UPPER else []) + (turn(["s_chestback", "s_shoulder"], n) if groups & PRESS else []) \
             + (["s_triceps"] if groups & {"arms", "push", "vpush"} else []) + (["s_quad", "s_calf"] if groups & LOWER else [])
@@ -130,11 +135,11 @@ def cooldown(groups, n=0, legs=2, park=None):
     return items(list(dict.fromkeys(keys)))
 
 
-def ramp(ex, kg):
+def ramp(ex, kg, place="home"):
     """Lighter build-up sets before the first working set of a barbell lift."""
     if ex["load"] != "barbell" or ex["grp"] not in ("squat", "hinge", "push", "vpush", "pull") or not kg:
         return []
-    opts = loads("barbell", "rack" in ex["needs"])
+    opts = loads("barbell", "rack" in ex["needs"], place)
     if not opts:
         return []
     out, seen = [], set()

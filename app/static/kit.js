@@ -3,12 +3,12 @@
 (function () {
   function svg(body) { return '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>'; }
   var ICON = {
-    barbell: svg('<path d="M4 24h40"/><rect x="8" y="14" width="4" height="20" rx="1.5"/><rect x="13" y="18" width="3" height="12" rx="1"/><rect x="36" y="14" width="4" height="20" rx="1.5"/><rect x="32" y="18" width="3" height="12" rx="1"/>'),
+    barbell: svg('<path d="M1 24h46"/><rect x="6" y="15" width="3" height="18" rx="1.2"/><rect x="10" y="18" width="2.5" height="12" rx="1"/><rect x="39" y="15" width="3" height="18" rx="1.2"/><rect x="35.5" y="18" width="2.5" height="12" rx="1"/>'),
     ez: svg('<path d="M4 24h9l4-4 5 8 4-8 5 8 4-4h9"/><rect x="7" y="16" width="4" height="16" rx="1.5"/><rect x="37" y="16" width="4" height="16" rx="1.5"/>'),
-    dumbbell: svg('<path d="M12 24h24"/><path d="M16 20v8M32 20v8"/><rect x="8" y="16" width="4" height="16" rx="1.5"/><rect x="36" y="16" width="4" height="16" rx="1.5"/><path d="M5 21v6M43 21v6"/>'),
+    dumbbell: svg('<path d="M19 24h10"/><rect x="14" y="13" width="5" height="22" rx="1.8"/><rect x="29" y="13" width="5" height="22" rx="1.8"/><path d="M11 18v12M37 18v12"/>'),
     fixed_db: svg('<path d="M17 24h14"/><path d="M7 18l4-3h4l2 3v12l-2 3h-4l-4-3z"/><path d="M41 18l-4-3h-4l-2 3v12l2 3h4l4-3z"/>'),
     plates: svg('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="3"/>'),
-    kettlebell: svg('<path d="M17 20c-3-9 17-9 14 0"/><circle cx="24" cy="29" r="12"/>'),
+    kettlebell: svg('<path d="M17 23V12c0-8 14-8 14 0v11"/><circle cx="24" cy="32" r="11"/>'),
     bench: svg('<path d="M6 30h20l14-14"/><path d="M10 30v10M24 30v10M6 40h8M20 40h8"/><path d="M33 23l5 17"/>'),
     rack: svg('<path d="M12 6v36M36 6v36M7 42h10M31 42h10"/><path d="M12 16h4M36 16h-4"/><path d="M5 14h38"/><path d="M12 30h8M36 30h-8"/>'),
     bands: svg('<path d="M10 14c0-6 28-6 28 0s-28 14-28 20 28 6 28 0"/><path d="M10 14c0 6 28 14 28 20"/>'),
@@ -24,6 +24,13 @@
     park_runner: svg('<path d="M24 8v34M14 42h20"/><path d="M24 14l-10 8M24 14l10 8"/><path d="M24 28l-9 10M24 28l9 10"/><path d="M11 40h8M29 40h8"/>'),
     park_armbike: svg('<path d="M24 26v16M16 42h16"/><circle cx="24" cy="18" r="9"/><path d="M24 18l7-5M24 18l-7 5"/><path d="M31 13h5M12 23h5"/>'),
     park_spinner: svg('<path d="M24 28v14M16 42h16"/><circle cx="24" cy="18" r="13"/><circle cx="24" cy="18" r="2"/><path d="M24 5v6M24 25v6M11 18h6M31 18h6"/>'),
+    bicycle: svg('<circle cx="11" cy="32" r="8"/><circle cx="37" cy="32" r="8"/><path d="M11 32l8-14h12l6 14M19 18l8 14M17 14h6M31 18l-2-5h5"/>'),
+    machine: svg('<rect x="8" y="6" width="10" height="36" rx="2"/><path d="M10 14h6M10 20h6M10 26h6M10 32h6"/><path d="M18 12h14l8 10"/><path d="M26 42V30h12v12M22 42h20"/>'),
+    cable: svg('<path d="M12 4v40M6 44h12"/><circle cx="12" cy="10" r="3"/><path d="M12 10l22 16"/><path d="M30 22l8 8"/><rect x="8" y="24" width="8" height="14" rx="1.5"/>'),
+    treadmill: svg('<path d="M4 40l30-6M4 44h34l6-4"/><path d="M34 34l4-20h6"/><circle cx="18" cy="12" r="4"/><path d="M18 16l-2 10 6 4M16 26l-6 6M14 20l8 2"/>'),
+    gbike: svg('<circle cx="16" cy="34" r="9"/><path d="M16 34l10-16h8M26 18l-3-6h-6M34 18v-6h6M28 44h14M36 44V24"/>'),
+    rower: svg('<path d="M4 40h40M8 40v-6h8"/><path d="M36 40V26l6-4"/><circle cx="22" cy="18" r="4"/><path d="M20 22l-4 12h10M22 26l14 2"/>'),
+    stairs: svg('<path d="M4 42h10v-8h10v-8h10v-8h10"/><path d="M4 42h40"/><path d="M38 8v8"/>'),
     park_balance: svg('<path d="M6 8h36M8 8v34M40 8v34M4 42h8M36 42h8"/><path d="M16 8v22M32 8v22"/><rect x="13" y="30" width="22" height="4" rx="1"/>')
   };
   // rows: lists you add to. f = [key, label, unit, placeholder]
@@ -36,15 +43,24 @@
     kettlebell: { name: 'Kettlebells', one: 'kettlebell', f: [['weight', 'Weight', 'kg', '12'], ['count', 'How many', '', '1']], help: 'One row per weight.' }
   };
   var SIMPLE = { bands: ['Resistance bands', 'Loop or tube bands, any strength.'], pullup_home: ['Pull-up bar', 'A bar at home you can hang from: doorway, wall or part of your rack.'],
-    dips_home: ['Dip bars', 'Parallel bars at home, or dip handles on your rack.'], roller: ['Foam roller', 'Used in warm-ups and cool-downs.'] };
+    dips_home: ['Dip bars', 'Parallel bars at home, or dip handles on your rack.'], roller: ['Foam roller', 'Used in warm-ups and cool-downs.'], bicycle: ['Bicycle', 'For bike rides as cardio.'] };
   var PARK = [['pullup_park', 'Pull-up bar'], ['dips_park', 'Dip bars'], ['park_kb', 'Kettlebells on rails'], ['park_squat', 'Squat machine'], ['park_knee', 'Knee-raise station'], ['park_situp', 'Sit-up bench'],
     ['park_runner', 'Cross-trainer'], ['park_armbike', 'Arm bike'], ['park_spinner', 'Tai chi spinner'], ['park_balance', 'Balance board']];
-  var HOME = ['barbell', 'ez', 'plates', 'dumbbell', 'fixed_db', 'kettlebell', 'bench', 'rack', 'bands', 'pullup_home', 'dips_home', 'roller'];
+  var HOME = ['barbell', 'ez', 'plates', 'dumbbell', 'fixed_db', 'kettlebell', 'bench', 'rack', 'bands', 'pullup_home', 'dips_home', 'roller', 'bicycle'];
+  // [key, label, icon]
+  var GYM = [['gym_rack', 'Squat rack', 'rack'], ['gym_bench', 'Benches', 'bench'], ['gym_barbell', 'Barbells and plates', 'barbell'], ['gym_db', 'Dumbbell rack', 'fixed_db'], ['gym_kb', 'Kettlebells', 'kettlebell'],
+    ['gym_cables', 'Cable columns', 'cable'], ['gym_pulldown', 'Lat pulldown', 'cable'], ['gym_row', 'Seated cable row', 'cable'], ['gym_chest_press', 'Chest press', 'machine'], ['gym_pec_deck', 'Pec deck', 'machine'],
+    ['gym_shoulder_press', 'Shoulder press', 'machine'], ['gym_leg_press', 'Leg press', 'machine'], ['gym_leg_ext', 'Leg extension', 'machine'], ['gym_leg_curl', 'Leg curl', 'machine'], ['gym_hip', 'Hip abduction', 'machine'],
+    ['gym_back_ext', 'Back extension bench', 'bench'], ['gym_pullup', 'Pull-up bar', 'pullup_park'], ['gym_dips', 'Dip bars', 'dips_park'],
+    ['gym_treadmill', 'Treadmill', 'treadmill'], ['gym_bike', 'Exercise bike', 'gbike'], ['gym_rower', 'Rowing machine', 'rower'], ['gym_xtrainer', 'Cross-trainer', 'park_runner'], ['gym_stairs', 'Stair climber', 'stairs']];
+  GYM.forEach(function (g) { ICON[g[0]] = ICON[g[2]]; });
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function n(v) { var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : null; }
   function kg(v) { return v == null ? '' : String(Math.round(v * 100) / 100); }
 
+  ICON.body = svg('<circle cx="24" cy="9" r="5"/><path d="M24 14v16M24 18l-11 6M24 18l11 6M24 30l-8 14M24 30l8 14"/>');
+  window.KIT_ICONS = ICON;
   window.KitEditor = function (root, state, opts) {
     opts = opts || {};
     var open = null;
@@ -118,7 +134,10 @@
           '<p class="muted small">Tap a tile to add it. Bands, pull-up bar, dip bars and foam roller switch on and off with one tap. Nothing here is required: with no kit at all you get a bodyweight plan.</p>';
       } else if (opts.part === 'park') {
         h = '<div class="exgrid kitgrid">' + PARK.map(function (p) { return tile(p[0], p[1], true); }).join('') + '</div>' +
-          '<p class="muted small">Tap what your park or outdoor gym has. Leave it all off if there is none nearby. With anything ticked you get an extra Park session to do whenever you like.</p>';
+          '<p class="muted small">Tap what your park or outdoor gym has. Leave it all off if there is none nearby. With anything ticked, Park becomes one of the places you can choose when you start a session.</p>';
+      } else if (opts.part === 'gym') {
+        h = '<div class="exgrid kitgrid">' + GYM.map(function (p) { return tile(p[0], p[1], true); }).join('') + '</div>' +
+          '<p class="muted small">Tap what your gym has. Gym workouts are built only from what is ticked. Weights are assumed to be a 20 kg bar with plates down to 1.25 kg, dumbbells from 1 to 40 kg and machines in 5 kg steps: if yours differ, choose "Other weight" during a session.</p>';
       } else {
         h = '<div class="kit-row three">' + field('Width', 'space.w', state.space.w, 'm', '2.5') + field('Length', 'space.l', state.space.l, 'm', '3') + '</div>' +
           yesno('space.open', state.space.open, 'Is there a more open space elsewhere, such as a living room, for moves that need no fixed kit?') +

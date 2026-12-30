@@ -44,16 +44,30 @@
   // iPhones treat web-page sound as "ambient": silenced by the ring/silent switch. Asking for a "playback" session makes it sound
   // on silent too, like a timer app, at the cost of pausing music from other apps. Other browsers have no audioSession and ignore this.
   function session() { try { if (navigator.audioSession) navigator.audioSession.type = read().loud ? 'playback' : 'auto'; } catch (e) {} }
+  // iPhones stop a page's sound engine when the phone locks, a call comes in or another app takes over, and sometimes leave it looking
+  // alive but silent. So every tap checks it: wake it if it is paused, and build a new one if its clock has stopped moving.
+  var seenAt = 0, seenClock = -1, stale = false;   // stale: the page has been in the background since the engine was made
+  function make() {
+    try { if (ctx && ctx.close) ctx.close(); } catch (e) {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    seenAt = 0; seenClock = -1; stale = false;
+    var b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0);   // a silent blip: iOS only lets sound start from a tap
+  }
   function unlock() {
     session();
     try {
-      var fresh = !ctx;
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      var now = Date.now();
+      if (!ctx || ctx.state === 'closed' || stale) make();
+      else if (ctx.state === 'running' && seenAt && now - seenAt > 1500 && ctx.currentTime === seenClock) make();   // running, but its clock is frozen
       if (ctx.state !== 'running') ctx.resume();
-      if (fresh) { var b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0); }   // a silent blip: iOS only lets sound start from a tap
+      seenAt = now; seenClock = ctx.currentTime;
     } catch (e) {}
   }
-  ['touchend', 'click'].forEach(function (ev) { document.addEventListener(ev, function once() { document.removeEventListener(ev, once, true); unlock(); }, true); });
+  ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlock, true); });
+  // After the phone locks or another app is used, an iPhone can hand back a sound engine that says it is running but makes no sound.
+  // So one that has been in the background is not trusted: the next tap builds a fresh one.
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') stale = true; });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) stale = true; });
   function note(type, freq, t, peak, len, out) {
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq; o.connect(g); g.connect(out);

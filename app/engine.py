@@ -8,7 +8,15 @@ from .db import q, x, one
 
 from .seed import BENCH as _BENCH
 INCLINE = {slug: angle for slug, angle in _BENCH.items() if angle in (30, 45)}   # exercises that need the backrest tilted part-way
-KIND = {"barbell": "barbell", "ez": "ez", "db2": "dumbbell", "db1": "dumbbell", "kb": "kettlebell", "pkb": "park_kb", "psq": "park_squat"}
+KIND = {"barbell": "barbell", "ez": "ez", "db2": "dumbbell", "db1": "dumbbell", "kb": "kettlebell", "pkb": "park_kb", "psq": "park_squat", "mach": "machine", "cable": "cable"}
+PLACES = {"home": "Home", "park": "Park", "gym": "Gym"}
+# What a gym is assumed to have. Stacks and racks differ from gym to gym, so "Other weight" in a session covers anything not listed.
+GYM_BAR, GYM_EZ = 20, 10
+GYM_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
+GYM_DB = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40]
+GYM_KB = [4, 6, 8, 10, 12, 16, 20, 24, 28, 32]
+GYM_AS = {"gym_rack": ("rack", "safeties"), "gym_bench": ("bench", "bench_incline"), "gym_pullup": ("pullup_bar",), "gym_dips": ("dip_bars",)}   # gym kit that does the job of home kit
+CARDIO_MIN = {"low": 10, "regular": 15, "high": 20}   # minutes of cardio after a workout, by how much cardio the person asked for
 PARK_SQUAT = [5, 10, 15, 20, 25, 30, 35, 40]   # the park squat machine: set on the machine in 5 kg steps
 PARK_KB = [6, 9]   # the park's kettlebells, which slide on upright rails
 STAGES = {1: dict(days=2, sets=2, acc=2, name="Foundation", need=8),
@@ -101,12 +109,44 @@ def floor_bar():
     return bars[0] if len(bars) > 1 and bars[0]["weight"] < bars[-1]["weight"] and not (off and off["v"] == "1") else None
 
 
-def loads(load, rack=True):
+def _solid(kg, text, pair=False):
+    return dict(kg=kg, bar=text, bar_kg=kg, pair=pair, solid=True, plates="", side="no plates", side_kg=0)
+
+
+def gym_loads(load):
+    """Weights at a gym: a 20 kg bar with plates down to 1.25 kg, a rack of dumbbells and a row of kettlebells."""
+    kind = KIND[load]
+    if kind in ("barbell", "ez"):
+        bar, top, out = (GYM_BAR, 200, []) if kind == "barbell" else (GYM_EZ, 60, [])
+        kg = bar
+        while kg <= top:
+            left, side = (kg - bar) / 2, []
+            for p in GYM_PLATES:
+                while left >= p - 0.001:
+                    side.append(p)
+                    left -= p
+            out.append(dict(kg=kg, bar="%d kg %s" % (bar, "bar" if kind == "barbell" else "EZ bar"), bar_kg=bar, pair=False, plates=",".join(fmt(w) for w in side),
+                            side=" + ".join("%d x %s kg" % (side.count(w), fmt(w)) for w in dict.fromkeys(side)) or "no plates", side_kg=sum(side)))
+            kg += 2.5
+        return out
+    if kind == "dumbbell":
+        return [_solid(w, "%s kg dumbbell%s" % (fmt(w), "s" if load == "db2" else ""), load == "db2") for w in GYM_DB]
+    return [_solid(w, "%s kg kettlebell" % fmt(w)) for w in GYM_KB]
+
+
+def loads(load, rack=True, place="home"):
     """Every weight you can build for this load type: [{kg, side, bar}] sorted by kg.
-    rack=False: the lift is done away from the rack, so a shorter second straight bar is used if there is one."""
+    rack=False: the lift is done away from the rack, so a shorter second straight bar is used if there is one.
+    place: at the gym the weights are the gym's, not the house's."""
     kind = KIND.get(load)
     if not kind:
         return []
+    if kind == "machine":   # a weight stack or plate-loaded machine: 5 kg steps
+        return [_solid(w, "machine set to %s kg" % fmt(w)) for w in range(5, 155, 5)]
+    if kind == "cable":
+        return [_solid(w, "cable set to %s kg" % fmt(w)) for w in [2.5 * i for i in range(1, 25)]]
+    if place == "gym" and kind in ("barbell", "ez", "dumbbell", "kettlebell"):
+        return gym_loads(load)
     if kind == "park_squat":
         return [dict(kg=w, bar="squat machine set to %s kg" % fmt(w), bar_kg=w, pair=False, solid=True, plates="", side="no plates", side_kg=0) for w in PARK_SQUAT]
     if kind == "park_kb":
@@ -150,8 +190,12 @@ def snap(opts, kg):
 
 
 # ---------- plan ----------
-def bar_kinds():
-    """Kinds of weight available: the bars and kettlebells in the house, plus the park's rail kettlebells if that station is ticked."""
+def bar_kinds(place=None):
+    """Kinds of weight available: the bars and kettlebells in the house, plus the park's rail kettlebells if that station is ticked.
+    place='gym': what the gym has instead."""
+    if place == "gym":
+        g = {r["key"] for r in q("SELECT key FROM gear WHERE have=1 AND key LIKE 'gym_%'")}
+        return {"machine", "cable"} | ({"barbell", "ez"} if "gym_barbell" in g else set()) | ({"dumbbell"} if "gym_db" in g else set()) | ({"kettlebell"} if "gym_kb" in g else set())
     kinds = {b["kind"] for b in q("SELECT kind FROM bars")}
     if "fixed_db" in kinds:
         kinds.add("dumbbell")
@@ -159,15 +203,25 @@ def bar_kinds():
     return kinds
 
 
-def have_gear():
-    """Kit keys the house has. 'bench_incline' is added when the bench's backrest tilts (kv bench_adjust is anything but '0')."""
-    gear = {g["key"] for g in q("SELECT key FROM gear WHERE have=1")}
+def have_gear(place=None):
+    """Kit keys the house has. 'bench_incline' is added when the bench's backrest tilts (kv bench_adjust is anything but '0').
+    place='gym': the gym's kit instead, with its rack, benches and bars standing in for the home ones."""
+    if place == "gym":
+        g = {r["key"] for r in q("SELECT key FROM gear WHERE have=1 AND key LIKE 'gym_%'")}
+        return g | {k for key in g for k in GYM_AS.get(key, ())}
+    gear = {g["key"] for g in q("SELECT key FROM gear WHERE have=1 AND key NOT LIKE 'gym_%'")}
     if "bench" in gear and (one("SELECT v FROM kv WHERE k='bench_adjust'") or {"v": "1"})["v"] != "0":
         gear.add("bench_incline")
     return gear
 
 
-def usable(ex, u, gear, kinds):
+def usable(ex, u, gear, kinds, place=None):
+    """Can this person do this exercise? place narrows it to one place: at home nothing that needs the park, at the park only its own kit
+    and moves that need none. With no place, it is 'anywhere the house can reach': home or park, as before gyms were added."""
+    if place == "home" and at_park(ex, gear):
+        return False
+    if place == "park" and not (at_park(ex, gear) or (ex["load"] in ("body", "time", "cardio") and not ex["needs"])):
+        return False
     if any(n and n not in gear for n in ex["needs"].split(",")):
         return False
     if ex["load"] in KIND and KIND[ex["load"]] not in kinds:
@@ -176,7 +230,10 @@ def usable(ex, u, gear, kinds):
         return False
     if INCLINE.get(ex["slug"]) and "bench_incline" not in gear:   # lying back at an angle needs a bench whose backrest tilts
         return False
-    if u["areas"] and ":none" in u["areas"] and levels(u).get(area_of(ex)) == "none":   # a body area this person has switched off
+    lv = levels(u)
+    if lv.get(area_of(ex)) == "none":   # a body area this person has switched off (cardio is off until asked for)
+        return False
+    if ex["load"] == "cardio" and lv["legs"] == "none" and "legs" in ex["muscles"].lower():
         return False
     return ex["slug"] not in cant(u["id"])
 
@@ -193,6 +250,7 @@ def slot_area(slot):
 def levels(u):
     """How much of each body area this person wants: none, low, regular or high. Profiles from before this choice existed are read from their old focus areas."""
     out = {a: "regular" for a in AREA_KEYS}
+    out["cardio"] = "none"   # cardio is an add-on: off unless the person asks for it
     if u["areas"]:
         for part in u["areas"].split(","):
             a, _, l = part.partition(":")
@@ -209,6 +267,8 @@ def levels(u):
 
 def area_of(ex):
     """The one body area an exercise mainly trains, from the first muscle it lists."""
+    if ex["load"] == "cardio":
+        return "cardio"
     first = ex["muscles"].split(",")[0].strip().lower()
     return next((k for k, _, words in DAY_AREAS if any(w in first for w in words)), None)
 
@@ -247,7 +307,7 @@ def add_to_plan(u, ex):
 
 
 # ---------- a workout the person builds for today, instead of the planned one ----------
-LIMITS = {"all": "Everything at home", "norack": "No rack today", "dumbbells": "Dumbbells and bodyweight only", "body": "Bodyweight only, no kit", "park": "At the park"}
+LIMITS = {"all": "Everything at home", "norack": "No rack today", "dumbbells": "Dumbbells and bodyweight only", "body": "Bodyweight only, no kit", "park": "At the park", "gym": "At the gym"}
 SIZES = {"short": ("Short", 4, "about 25 minutes"), "normal": ("Normal", 6, "about 40 minutes"), "long": ("Long", 8, "about 55 minutes")}
 COMPOUND = ("squat", "hinge", "push", "vpush", "pull")
 
@@ -255,16 +315,18 @@ COMPOUND = ("squat", "hinge", "push", "vpush", "pull")
 def fits(ex, limit, gear):
     needs = {n for n in ex["needs"].split(",") if n}
     park = at_park(ex, gear)
+    if limit == "gym":
+        return True   # the list it is given is already what the gym has
     if limit == "park":
-        return park or (ex["load"] in ("body", "time") and not needs)
+        return park or (ex["load"] in ("body", "time", "cardio") and not needs)
     if park:
         return False
     if limit == "norack":
         return "rack" not in needs
     if limit == "dumbbells":
-        return ex["load"] in ("db1", "db2", "body", "time") and needs <= {"bench"}
+        return ex["load"] in ("db1", "db2", "body", "time", "cardio") and needs <= {"bench"}
     if limit == "body":
-        return ex["load"] in ("body", "time") and not needs
+        return ex["load"] in ("body", "time", "cardio") and not needs
     return True
 
 
@@ -273,18 +335,27 @@ def build_choice(u, areas, limit="all", size="normal"):
     Returns the plan day, or None when nothing fits."""
     from . import catalogue
     order = [k for k, _, _ in catalogue.AREAS]
-    areas = [a for a in order if a in areas] or order
+    areas = [a for a in order if a in areas] or [a for a in order if a != "cardio"]
     gear, n = have_gear(), SIZES.get(size, SIZES["normal"])[1]
     done = {r["exercise_id"]: r["f"] for r in q("SELECT s.exercise_id, MAX(w.finished) f FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id", (u["id"],))}
     pools = {a: [] for a in areas}
-    for ex in usable_exercises(u):
+    place = limit if limit in ("park", "gym") else "home"
+    for ex in usable_exercises(u, "gym" if place == "gym" else None):
         main = catalogue.areas(ex)[0]
         if main in pools and fits(ex, limit if limit in LIMITS else "all", gear):
             pools[main].append(ex)
     turn = date.today().toordinal()
-    for a in pools:   # big lifts first, then ones this person already knows, varied a little from day to day
-        pools[a].sort(key=lambda e: (e["grp"] not in COMPOUND, e["muscles"].lower().startswith("lower back"), e["id"] not in done,
-                                     {"barbell": 0, "db2": 1, "db1": 1}.get(e["load"], 2), (e["id"] * 7 + turn) % 11))
+    if pools.get("cardio"):   # one block of cardio to finish a mixed session; two or three kinds when cardio is all that was asked for
+        want = PLACE_CARDIO[place]
+        pools["cardio"].sort(key=lambda e: ((want.index(e["slug"]) - turn) % len(want) if e["slug"] in want else 99))
+        pools["cardio"] = pools["cardio"][:1 if len(areas) > 1 else 3 if n > 6 else 2]
+        if len(areas) == 1:
+            n = len(pools["cardio"])
+    cardio_pool = pools.pop("cardio", [])
+    asked, areas = areas, [a for a in areas if a != "cardio"]
+    for a in pools:   # big lifts first, then ones this person already knows, varied a little from day to day; holds such as a dead hang come last
+        pools[a].sort(key=lambda e: (e["grp"] not in COMPOUND, e["load"] == "time" and a != "core", e["muscles"].lower().startswith("lower back"), e["id"] not in done,
+                                     {"barbell": 0, "db2": 1, "db1": 1, "mach": 1, "cable": 1}.get(e["load"], 2), (e["id"] * 7 + turn) % 11))
     picked, seen, spare, used = [], {}, [], {a: set() for a in areas}
     while len(picked) < n and any(pools.values()):
         for a in areas:
@@ -304,18 +375,21 @@ def build_choice(u, areas, limit="all", size="normal"):
             if len(picked) >= n:
                 break
     picked += spare[:n - len(picked)]
+    if cardio_pool:
+        picked = picked[:max(0, n - len(cardio_pool))] + cardio_pool
     if not picked:
         return None
-    picked.sort(key=lambda e: (e["grp"] == "core", e["grp"] not in COMPOUND))   # heavy work while fresh, core last
+    picked.sort(key=lambda e: (e["load"] == "cardio", e["grp"] == "core", e["load"] == "time", e["grp"] not in COMPOUND))   # heavy work while fresh, core last, cardio to finish
     for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus=2 AND fav=0", (u["id"],)):
         x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
         x("DELETE FROM plan_days WHERE id=?", (d["id"],))
     labels = dict((k, nme) for k, nme, _ in catalogue.AREAS)
-    name = "Full body" if len(areas) >= 5 else listing([labels[a] for a in areas]).capitalize() if len(areas) > 1 else labels[areas[0]]
+    areas = [a for a in asked if a != "cardio" or cardio_pool] or asked
+    name = "Full body" if len([a for a in areas if a != "cardio"]) >= 5 else listing([labels[a] for a in areas]).capitalize() if len(areas) > 1 else labels[areas[0]]
     idx = (one("SELECT MAX(idx) m FROM plan_days WHERE user_id=?", (u["id"],))["m"] or 0) + 100
-    day = x("INSERT INTO plan_days(user_id,idx,name,bonus,fav) VALUES(?,?,?,2,0)", (u["id"], idx, "%s focus" % name))
+    day = x("INSERT INTO plan_days(user_id,idx,name,bonus,fav,place) VALUES(?,?,?,2,0,?)", (u["id"], idx, "%s focus" % name if areas != ["cardio"] else "Cardio session", place))
     for i, ex in enumerate(picked):
-        x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, i, ex["id"], STAGES[u["stage"]]["sets"]))
+        x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, i, ex["id"], 1 if ex["load"] == "cardio" else STAGES[u["stage"]]["sets"]))
     return one("SELECT * FROM plan_days WHERE id=?", (day,))
 
 
@@ -421,19 +495,86 @@ def bench_text(ex, notches=None):
     return "notch %d (%s)" % (n, BENCH_WORDS[angle]) if n and angle else BENCH_WORDS[angle]
 
 
-def usable_exercises(u):
-    gear, kinds = have_gear(), bar_kinds()
-    return [e for e in q("SELECT * FROM exercises ORDER BY id") if usable(e, u, gear, kinds)]
+def usable_exercises(u, place=None):
+    gear, kinds = have_gear(place), bar_kinds(place)
+    return [e for e in q("SELECT * FROM exercises ORDER BY id") if usable(e, u, gear, kinds, place)]
 
 
-def build_plan(uid):
-    u = one("SELECT * FROM users WHERE id=?", (uid,))
-    st = STAGES[u["stage"]]
-    ok = {e["slug"]: e for e in usable_exercises(u)}
-    # workouts the person built themselves (bonus=2) are theirs to keep: only the planned and park days are rebuilt
-    for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus<>2", (uid,)):
-        x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
-    x("DELETE FROM plan_days WHERE user_id=? AND bonus<>2", (uid,))
+def park_kit():
+    return bool(one("SELECT 1 FROM gear WHERE have=1 AND (key LIKE 'park_%' OR key IN ('pullup_park', 'dips_park'))"))
+
+
+def gym_set():
+    """Has anyone said what the gym has? Until then a gym session asks first."""
+    r = one("SELECT v FROM kv WHERE k='gym_set'")
+    return bool(r and r["v"] == "1")
+
+
+def my_places(u):
+    """The places this person has said they can train at. Before they have said: home, and the park if park kit is ticked."""
+    if u and u["places"]:
+        got = [p for p in PLACES if p in u["places"].split(",")]
+        if got:
+            return got
+    return ["home"] + (["park"] if park_kit() else [])
+
+
+def places(u=None):
+    """Where this person can do a session: [(key, name, ready)]. The park is only ready once park kit is ticked."""
+    park = park_kit()
+    return [(k, PLACES[k], k != "park" or park) for k in (my_places(u) if u else PLACES)]
+
+
+def migrate_gym():
+    """Version 1.42.0 ticked every piece of gym kit. Nothing is assumed now: an untouched all-ticked list is cleared so the first gym session asks,
+    and a list someone has already edited is kept as their answer."""
+    if one("SELECT 1 FROM kv WHERE k='gym_set'"):
+        return
+    rows = q("SELECT have FROM gear WHERE key LIKE 'gym_%'")
+    edited = any(r["have"] for r in rows) and not all(r["have"] for r in rows)
+    if not edited:
+        x("UPDATE gear SET have=0 WHERE key LIKE 'gym_%'")
+    x("INSERT OR REPLACE INTO kv VALUES('gym_set',?)", ("1" if edited else "0",))
+    for u in q("SELECT id FROM users"):
+        if one("SELECT 1 FROM plan_days WHERE user_id=? AND bonus=0", (u["id"],)):
+            build_place(u["id"], "gym")
+
+
+def last_place(uid):
+    r = one("SELECT place FROM workouts WHERE user_id=? AND finished IS NOT NULL ORDER BY finished DESC, id DESC", (uid,))
+    return r["place"] if r and r["place"] in PLACES else "home"
+
+
+# What fills each slot away from home, best first. Anything the place or the person cannot do is passed over, and the home list is the fallback.
+PLACE_CHAIN = {
+    "gym": {"squat": ["back_squat", "leg_press", "goblet_squat", "bw_squat"], "hinge": ["rdl", "db_rdl", "back_ext", "glute_bridge"],
+            "lunge": ["leg_press", "split_squat", "goblet_squat", "bw_squat"], "hpush": ["bench_press", "chest_press_m", "db_bench", "pushup"],
+            "hpush2": ["incline_db_press", "chest_press_m", "db_bench", "pushup"], "vpush": ["ohp", "shoulder_press_m", "db_shoulder_press", "pike_pushup"],
+            "hpull": ["lat_pulldown", "cable_row", "bb_row", "db_row"], "hpull2": ["cable_row", "chest_row", "lat_pulldown", "db_row"],
+            "core_a": ["plank"], "core_b": ["cable_crunch", "dead_bug"], "core_c": ["side_plank"], "core_d": ["leg_raise"]},
+    "park": {"squat": ["psq_squat", "pk_squat", "bw_squat"], "hinge": ["pk_deadlift", "glute_bridge"], "lunge": ["pk_lunge", "pk_thruster", "bw_squat"],
+             "hpush": ["dips", "pushup"], "hpush2": ["pushup", "dips"], "vpush": ["pk_press", "pike_pushup"],
+             "hpull": ["pullup", "pk_row", "superman"], "hpull2": ["pk_row", "pullup", "superman"],
+             "core_a": ["park_knee_raise", "hang_knee_raise", "plank"], "core_b": ["park_situp", "dead_bug"], "core_c": ["side_plank"], "core_d": ["hang_knee_raise", "leg_raise"]}}
+PLACE_FOCUS = {
+    "gym": {"chest": ["pec_deck", "cable_fly", "incline_db_press", "db_fly"], "arms": ["tri_pushdown", "cable_curl", "ez_curl", "skullcrusher", "hammer_curl"],
+            "shoulders": ["lateral_raise", "face_pull", "cable_lateral", "rear_delt_raise"], "core": ["cable_crunch", "leg_raise", "side_plank", "dead_bug", "plank"],
+            "back": ["back_ext", "lat_pulldown", "face_pull", "cable_row", "superman"], "legs": ["leg_ext", "leg_curl", "hip_abduction", "calf_raise", "split_squat"]},
+    "park": {"chest": ["pushup", "dips", "diamond_pushup"], "arms": ["pk_tri", "dips", "diamond_pushup"], "shoulders": ["pk_press", "pike_pushup", "park_spinner"],
+             "core": ["park_knee_raise", "park_situp", "leg_raise", "side_plank", "dead_bug", "plank"], "back": ["dead_hang", "superman", "pk_row", "pullup"],
+             "legs": ["pk_lunge", "calf_raise", "glute_bridge", "wall_sit"]}}
+PLACE_CARDIO = {"home": ["c_march", "c_boxing", "c_steps", "c_jacks", "c_walk", "c_run", "c_cycle"],
+                "gym": ["c_treadmill", "c_bike", "c_rower", "c_xtrainer", "c_stairs", "c_march", "c_boxing"],
+                "park": ["c_park_runner", "c_run", "c_walk", "c_park_armbike", "c_jacks", "c_boxing"]}
+
+
+def _build_days(u, place):
+    """Write this person's planned workouts for one place. The slots are the same everywhere (Workout A is squat, press, row wherever it is done);
+    what fills them is whatever that place has."""
+    uid, st = u["id"], STAGES[u["stage"]]
+    ok = {e["slug"]: e for e in usable_exercises(u, place)}
+    chain = dict(CHAIN, **{k: v + [c for c in CHAIN[k] if c not in v] for k, v in PLACE_CHAIN.get(place, {}).items()})
+    pools = dict(FOCUS, **{k: v + [c for c in FOCUS[k] if c not in v] for k, v in PLACE_FOCUS.get(place, {}).items()})
     lv = levels(u)
     # extras go to the high-focus areas; with none marked high they are shared round the regular ones. Core is last in line: it has its own slot.
     focus = [a for a in FOCUS if lv[a] == "high"] or [a for a in FOCUS if lv[a] == "regular"]
@@ -452,14 +593,15 @@ def build_plan(uid):
         met[a] = met.get(a, 0) + 1
         return lv[a] in ("high", "regular") or (lv[a] == "low" and (total[a] == 1 or met[a] % 2 == 0))
 
+    cardio = [c for c in PLACE_CARDIO[place] if c in ok]
     for idx, (name, slots, core) in enumerate(DAYS[:st["days"]]):
-        day = x("INSERT INTO plan_days(user_id,idx,name) VALUES(?,?,?)", (uid, idx, name))
+        day = x("INSERT INTO plan_days(user_id,idx,name,place) VALUES(?,?,?,?)", (uid, idx, name, place))
         picked = []
         kept = [s for s in slots if keep(s)]
         core_on = keep(core)
         extra = len(slots) - len(kept) + (0 if core_on else 1)   # a dropped slot goes to the areas that are wanted more
         for s in kept:
-            c = next((sl for sl in CHAIN[s] if sl in ok and sl not in picked), None)
+            c = next((sl for sl in chain[s] if sl in ok and sl not in picked), None)
             if c:
                 picked.append(c)
         main = len(picked)
@@ -468,46 +610,56 @@ def build_plan(uid):
             f = focus[turn % len(focus)]
             turn += 1
             tries += 1
-            pool = FOCUS[f]
+            pool = pools[f]
             for k in range(len(pool)):
                 c = pool[(ptr[f] + k) % len(pool)]
-                if c in ok and c not in picked and c not in CHAIN[core]:
+                if c in ok and c not in picked and c not in chain[core]:
                     picked.append(c)
                     ptr[f] = (ptr[f] + k + 1) % len(pool)
                     break
         if core_on:
-            picked += [c for c in CHAIN[core] if c in ok and c not in picked]
-        for o, slug in enumerate(picked):
-            sets = st["sets"] if o < main or u["stage"] == 3 else 2
+            picked += [c for c in chain[core] if c in ok and c not in picked][:1 if place != "home" else None]
+        rows = [(slug, st["sets"] if o < main or u["stage"] == 3 else 2) for o, slug in enumerate(picked)]
+        # cardio to finish: every workout on regular or high, every second one on low
+        if cardio and (lv["cardio"] in ("regular", "high") or (lv["cardio"] == "low" and idx % 2 == 1)):
+            rows.append((cardio[idx % len(cardio)], 1))
+        for o, (slug, sets) in enumerate(rows):
             x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, o, ok[slug]["id"], sets))
-    build_park(uid)
+
+
+def _clear(uid, where, args=()):
+    for d in q("SELECT id FROM plan_days WHERE user_id=? AND " + where, (uid,) + tuple(args)):
+        x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
+        x("DELETE FROM plan_days WHERE id=?", (d["id"],))
+
+
+def build_plan(uid):
+    """Rebuild every planned workout, for each place. Workouts the person built themselves (bonus=2) are theirs to keep."""
+    u = one("SELECT * FROM users WHERE id=?", (uid,))
+    _clear(uid, "bonus<>2")
+    for place in PLACES:
+        _build_days(u, place)
+
+
+def build_place(uid, place):
+    """Rebuild the planned workouts for one place only, so the others and any swaps made in them are left alone."""
+    u = one("SELECT * FROM users WHERE id=?", (uid,))
+    _clear(uid, "(bonus=1 OR (bonus=0 AND place=?))", (place,))
+    _build_days(u, place)
 
 
 def build_park(uid):
-    """The optional Park session, rebuilt on its own so the home plan and any swaps in it are left alone."""
-    u = one("SELECT * FROM users WHERE id=?", (uid,))
-    ok = {e["slug"]: e for e in usable_exercises(u)}
-    for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus=1", (uid,)):
-        x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
-        x("DELETE FROM plan_days WHERE id=?", (d["id"],))
-    first = lambda *slugs: next(([s] for s in slugs if s in ok), [])   # the best version the park offers
-    park = [s for s in ["pullup", "dips"] if s in ok] + first("psq_squat", "pk_squat", "bw_squat") + [s for s in ["pk_row", "pk_press", "pk_deadlift"] if s in ok] \
-        + first("park_knee_raise", "hang_knee_raise", "park_situp")
-    if {"pullup", "dips", "pk_squat", "psq_squat"} & set(park):
-        day = x("INSERT INTO plan_days(user_id,idx,name,bonus) VALUES(?,?,?,1)", (uid, 99, "Park session"))
-        for o, slug in enumerate(park):
-            x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, o, ok[slug]["id"], STAGES[u["stage"]]["sets"]))
+    build_place(uid, "park")
 
 
 def refresh_park():
-    """After an update that adds park kit: bring each person's Park session up to date if it is missing what the park now offers."""
+    """After an update: give everyone who has a plan the park and gym versions of it, and retire the old stand-alone Park session."""
     for u in q("SELECT * FROM users"):
-        if not one("SELECT 1 FROM plan_days WHERE user_id=?", (u["id"],)):
+        if not one("SELECT 1 FROM plan_days WHERE user_id=? AND bonus=0", (u["id"],)):
             continue
-        has = {r["slug"] for r in q("SELECT e.slug FROM plan_items i JOIN plan_days d ON d.id=i.day_id JOIN exercises e ON e.id=i.exercise_id WHERE d.user_id=? AND d.bonus=1", (u["id"],))}
-        can = {e["slug"] for e in usable_exercises(u)}
-        if ("pk_squat" in can and not any(s.startswith("pk_") for s in has)) or ("psq_squat" in can and "psq_squat" not in has):
-            build_park(u["id"])
+        for place in ("park", "gym"):
+            if not one("SELECT 1 FROM plan_days WHERE user_id=? AND bonus=0 AND place=?", (u["id"], place)) or (place == "park" and one("SELECT 1 FROM plan_days WHERE user_id=? AND bonus=1", (u["id"],))):
+                build_place(u["id"], place)
 
 
 DAY_AREAS = [("chest", "Chest", ("chest",)), ("back", "Back", ("lats", "upper back", "lower back")), ("shoulders", "Shoulders", ("shoulders",)),
@@ -516,7 +668,12 @@ DAY_AREAS = [("chest", "Chest", ("chest",)), ("back", "Back", ("lats", "upper ba
 
 def name_days(uid):
     """Name each workout after what it mostly trains ('Chest Day', 'Legs and Back Day'), from the sets in it. Called whenever the plan is read, so a swap renames it."""
-    days = q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY idx", (uid,))
+    for place in PLACES:
+        _name_days(uid, place)
+
+
+def _name_days(uid, place):
+    days = q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 AND place=? ORDER BY idx", (uid, place))
     names = []
     for d in days:
         tally = {}
@@ -544,18 +701,22 @@ def name_days(uid):
             x("UPDATE plan_days SET name=? WHERE id=?", (name, d["id"]))
 
 
-def plan(uid):
+def plan(uid, place=None):
+    """Plan days with their exercises. With no place: the home workouts plus the ones the person built themselves (how it was before places).
+    place='home' | 'park' | 'gym': the planned workouts for that place only. place='all': everything."""
     name_days(uid)
     out = []
-    for d in q("SELECT * FROM plan_days WHERE user_id=? ORDER BY idx", (uid,)):
+    where = {None: " AND (bonus<>0 OR place='home')", "all": ""}.get(place, " AND bonus=0 AND place='%s'" % place if place in PLACES else "")
+    for d in q("SELECT * FROM plan_days WHERE user_id=?" + where + " ORDER BY idx, id", (uid,)):
         items = q("SELECT i.id item_id, i.sets, e.* FROM plan_items i JOIN exercises e ON e.id=i.exercise_id WHERE day_id=? ORDER BY ord", (d["id"],))
         out.append(dict(day=d, items=items))
     return out
 
 
-def next_day(uid):
+def next_day(uid, place="home"):
+    """The planned workout that is next in the rotation, as it is done at this place. The rotation is shared: Workout B follows Workout A wherever A was done."""
     name_days(uid)
-    days = q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY idx", (uid,))
+    days = q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 AND place=? ORDER BY idx", (uid, place if place in PLACES else "home"))
     if not days:
         return None
     last = one("SELECT day_idx FROM workouts WHERE user_id=? AND bonus=0 AND finished IS NOT NULL ORDER BY id DESC", (uid,))
@@ -564,7 +725,7 @@ def next_day(uid):
 
 def cycles(uid):
     """Kept for older copies of the phone app: trips round the plan."""
-    first = one("SELECT MIN(idx) i FROM plan_days WHERE user_id=? AND bonus=0", (uid,))["i"] or 0
+    first = one("SELECT MIN(idx) i FROM plan_days WHERE user_id=? AND bonus=0 AND place='home'", (uid,))["i"] or 0
     return first, one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus=0 AND day_idx=? AND finished IS NOT NULL", (uid, first))["c"]
 
 
@@ -595,7 +756,7 @@ def relabel(uid=None):
             continue
         days, ps = [date.fromisoformat(r["finished"][:10]) for r in rows], pauses(u["id"])
         name_days(u["id"])
-        now_names = {d["idx"]: d["name"] for d in q("SELECT idx, name FROM plan_days WHERE user_id=? AND bonus<>1", (u["id"],))}
+        now_names = {d["idx"]: d["name"] for d in q("SELECT idx, name FROM plan_days WHERE user_id=? AND bonus<>1 AND (bonus<>0 OR place='home')", (u["id"],))}
         start, no, tgt_now = days[0], 0, target(u)
         while True:   # the same walk as week(), one step per training week
             no += 1
@@ -633,14 +794,20 @@ def history(uid, eid, n=3, lvl=None, default=None):
 
 
 def unit(ex):
-    return "sec" if ex["load"] == "time" else "reps"
+    return "sec" if ex["load"] == "time" else "min" if ex["load"] == "cardio" else "reps"
 
 
-def suggest(u, ex, safeties):
+def suggest(u, ex, safeties, place="home"):
     """What to do this session and why. Returns dict(kg, target, note, tone)."""
     lo, hi, un = ex["lo"], ex["hi"], unit(ex)
+    if ex["load"] == "cardio":
+        mins = CARDIO_MIN.get(levels(u)["cardio"], 15)
+        last = history(u["id"], ex["id"], 1)
+        was = "Last time: %d minutes. " % max(s["reps"] for s in last[0]) if last else ""
+        return dict(kg=0, target=str(mins), tone="info", note="%sAim for about %d minutes at a steady effort: breathing hard, but able to speak in short sentences. "
+                    "Press Start to time it, or type the minutes in." % (was, mins))
     weighted = ex["load"] in KIND
-    opts = loads(ex["load"], "rack" in ex["needs"]) if weighted else []
+    opts = loads(ex["load"], "rack" in ex["needs"], place) if weighted else []
     risky = ex["solo"] and not safeties
     from . import ladders
     lad = ladders.info(u["id"], ex)
@@ -862,7 +1029,7 @@ def counts(u):
         tried=c("SELECT COUNT(DISTINCT s.exercise_id) c FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? AND w.finished IS NOT NULL AND s.reps>0"),
         blocks=u["block"] or 1,
         weigh=c("SELECT COUNT(*) c FROM metrics WHERE user_id=?"),
-        park=c("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus=1 AND finished IS NOT NULL"),
+        park=c("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND (bonus=1 OR place='park') AND finished IS NOT NULL"),
         heavy=int(one("""SELECT COALESCE(MAX(s.weight),0) c FROM sets s JOIN workouts w ON w.id=s.workout_id JOIN exercises e ON e.id=s.exercise_id
                          WHERE w.user_id=? AND w.finished IS NOT NULL AND s.reps>0 AND e.load IN ('barbell','ez')""", (uid,))["c"]),
         reps=int(one("""SELECT COALESCE(SUM(s.reps),0) c FROM sets s JOIN workouts w ON w.id=s.workout_id JOIN exercises e ON e.id=s.exercise_id
@@ -1033,7 +1200,8 @@ def _finish(u, wid, when=None):
     from . import ladders
     when = when or datetime.now().isoformat(timespec="seconds")
     before = week(u, date.fromisoformat(when[:10]))["done"]   # sessions already banked in that personal week (0 if this one starts a new week)
-    xp = 50 + 10 * len(sets) + 25 * len(prs) + 10 * (w["warm"] or 0) + 10 * (w["cool"] or 0)
+    cardio = {e["id"] for e in q("SELECT id FROM exercises WHERE load='cardio'")}   # a block of cardio is worth three sets
+    xp = 50 + 10 * len(sets) + 20 * sum(1 for s in sets if s["exercise_id"] in cardio) + 25 * len(prs) + 10 * (w["warm"] or 0) + 10 * (w["cool"] or 0)
     hit = before + 1 == target(u)
     if hit:
         xp += 100

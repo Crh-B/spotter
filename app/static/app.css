@@ -281,3 +281,19 @@ div.tile{display:flex;flex-direction:column;gap:5px}div.tile .btn{margin:4px 0 0
 fieldset{min-width:0}
 .drawer .ver-link{margin-top:auto;font-weight:600;font-size:.9rem}.drawer .ver-link small{color:var(--acc-t);font-weight:600;margin-left:4px}.drawer .ver-link .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc)}.drawer .ver-link+.ver{margin-top:0;padding-top:4px}
 pre.notes{white-space:pre-wrap;font:inherit;font-size:.9rem;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}
+
+/* where are you working out today */
+#where{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}#where[hidden]{display:none}
+#where .sheet{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:620px;max-height:calc(92vh - env(safe-area-inset-top));overflow-y:auto}
+#where h2{margin:0 0 2px}
+.place{display:flex;align-items:center;gap:10px;margin:10px 0}.place form{flex:1;min-width:0;margin:0}.place>a{flex:none;padding:12px 4px}
+.placebtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#11141a;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;cursor:pointer;min-height:76px}
+.place.last .placebtn{border-color:var(--acc-t)}.placebtn:focus-visible{outline:2px solid var(--acc-t);outline-offset:2px}
+.pico{flex:none;color:var(--acc-t);display:flex}.ptext{display:flex;flex-direction:column;gap:2px;min-width:0}.ptext b{font-size:1.05rem}.ptext small{overflow-wrap:anywhere}
+.place.off .placebtn{cursor:default;opacity:.75}.place.off .pico{color:var(--muted)}
+.placetabs{margin:4px 0 8px}.placetabs .chip{text-decoration:none;font-weight:600}.placetabs .chip.on{border-color:var(--acc-t);color:var(--acc-t)}
+.ex.cardio .rir{visibility:hidden}
+.pl.p25{line-height:68px}.pl.p15{line-height:56px}.pl.p10{line-height:50px}
+@media(min-width:1000px){#where{align-items:center}#where .sheet{border-radius:16px}}
+a.placebtn{text-decoration:none}#owhere h3{margin:14px 0 4px}
+.tile.icoed{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--text)}.tile.icoed .kit-ico{color:var(--acc-t);margin-bottom:2px}.tile.icoed.no .kit-ico{color:var(--muted)}.tile.icoed .kit-ico svg{width:40px;height:40px}

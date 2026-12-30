@@ -80,15 +80,39 @@
     <h2>Session in progress</h2>
     <a class="btn" href="/workout/{{ open_w.id }}">Continue {{ open_w.day_name }}</a>
   {% elif nxt %}
+    {% set ready = where|selectattr('ready')|list %}{% set one = ready[0] if ready|length == 1 and where|length == 1 else None %}
     {% if done_today %}<h2>Done for today</h2>
-    <p class="good">Today's session is logged. {{ nxt_label }} is next, ideally after a day's rest.</p>
-    <form method="post" action="/workout/start/{{ nxt.id }}"><button class="btn ghost">Start {{ nxt_label }} now anyway</button></form>
-    {% else %}<h2>Next up</h2>
-    <form method="post" action="/workout/start/{{ nxt.id }}"><button class="btn">Start {{ nxt_label }}</button></form>{% endif %}
-    <p class="muted small">Session {{ session_no }} overall.</p>
-    <a class="btn ghost" href="/offline/day/{{ nxt.id }}?preview=1">Preview {{ nxt_label }}</a>
-    {% for b in bonus %}<form method="post" action="/workout/start/{{ b.id }}"><button class="btn ghost">Bonus: {{ b.name }}</button></form>{% endfor %}
+    <p class="good">Today's session is logged. {{ slot_label }} is next, ideally after a day's rest.</p>{% else %}<h2>Next up</h2>{% endif %}
+    {% if one and not one.setup %}
+    <form method="post" action="/workout/start/{{ one.day.id }}"><button class="btn{{ ' ghost' if done_today }}">Start {{ slot_label }} · {{ one.day.name }}{{ ' now anyway' if done_today }}</button></form>
+    <p class="muted small">Session {{ session_no }} overall. {{ one.summary }}.</p>
+    <a class="btn ghost" href="/offline/day/{{ one.day.id }}?preview=1">Preview {{ one.day.name }}</a>
+    {% else %}
+    <button type="button" class="btn{{ ' ghost' if done_today }}" id="start-btn">Start {{ slot_label }}{{ ' now anyway' if done_today }}</button>
+    <p class="muted small">Session {{ session_no }} overall. Start asks where you are training today, and the workout is built from what that place has.</p>
+    {% endif %}
     <a class="btn ghost" href="/choose">Do a different workout today</a>
+    <div id="where" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="where-h">
+        <h2 id="where-h">Where are you working out today?</h2>
+        <p class="muted small">{{ slot_label }}. Tap a place to start, or look through it first.</p>
+        {% for p in where %}{% if p.setup %}
+        <div class="place"><a class="placebtn" href="/gym?then=next" data-place="{{ p.key }}"><span class="pico">{{ icons[p.key]|safe }}</span>
+          <span class="ptext"><b>{{ p.name }}</b><span>First time: tell Spotter what your gym has</span><small class="muted">A quick tick list. Your gym workouts are then built from it.</small></span></a></div>
+        {% elif p.ready %}
+
+        <div class="place{{ ' last' if p.key == last_place }}">
+          <form method="post" action="/workout/start/{{ p.day.id }}"><button class="placebtn" data-place="{{ p.key }}">
+            <span class="pico">{{ icons[p.key]|safe }}</span>
+            <span class="ptext"><b>{{ p.name }}</b>{% if p.key == last_place %} <small class="muted">last time</small>{% endif %}<span>{{ p.day.name }}</span><small class="muted">{{ p.summary }}</small></span></button></form>
+          <a class="small" href="/offline/day/{{ p.day.id }}?preview=1">Preview</a>
+        </div>
+        {% else %}
+        <div class="place off"><span class="placebtn"><span class="pico">{{ icons[p.key]|safe }}</span><span class="ptext"><b>{{ p.name }}</b><small class="muted">Nothing ticked for the park yet. Add what yours has on the <a href="/equipment">Kit page</a>.</small></span></span></div>
+        {% endif %}{% endfor %}
+        <button type="button" class="btn ghost" id="where-x">Cancel</button>
+      </div>
+    </div>
   {% else %}
     <p>No plan yet. <a href="/equipment">Check your kit</a> then rebuild the plan.</p>
   {% endif %}
@@ -204,5 +228,15 @@
     });
   }
   show(); setInterval(show, 30000);
+})();
+</script><script>
+(function () {
+  var b = document.getElementById('start-btn'), w = document.getElementById('where'), x = document.getElementById('where-x');
+  if (!b || !w) return;
+  function close() { w.hidden = true; b.focus(); }
+  b.addEventListener('click', function () { w.hidden = false; var f = w.querySelector('.place.last .placebtn') || w.querySelector('.placebtn'); if (f) f.focus(); });
+  x.addEventListener('click', close);
+  w.addEventListener('click', function (e) { if (e.target === w) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !w.hidden) close(); });
 })();
 </script>{% endblock %}

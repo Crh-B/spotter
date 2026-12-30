@@ -5,7 +5,7 @@ from . import engine as eng
 from .db import q, x, one
 
 MAIN = 3            # the first exercises of each day are the main lifts and stay put between blocks
-BIG = {s for k, chain in eng.CHAIN.items() if not k.startswith("core") for s in chain}   # exercises that can fill a big-lift slot
+BIG = {s for chains in [eng.CHAIN] + list(eng.PLACE_CHAIN.values()) for k, chain in chains.items() if not k.startswith("core") for s in chain} - {"superman"}   # exercises that can fill a big-lift slot
 ROUNDS = 4          # times through every planned workout before the smaller exercises rotate
 
 
@@ -20,9 +20,9 @@ def alternative(u, item, avoid=()):
     in_day = {r["exercise_id"] for r in q("SELECT exercise_id FROM plan_items WHERE day_id=?", (item["day_id"],))}
     last = {r["exercise_id"]: r["f"] for r in q("""SELECT s.exercise_id, MAX(w.finished) f FROM sets s JOIN workouts w ON w.id=s.workout_id
                                                  WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id""", (u["id"],))}
-    gear_now = eng.have_gear()
-    home = one("SELECT bonus FROM plan_days WHERE id=?", (item["day_id"],))["bonus"] != 1   # a home workout never gets something that needs the park
-    ok = [e for e in eng.usable_exercises(u) if e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid and not (home and eng.at_park(e, gear_now))]
+    day = one("SELECT bonus, place FROM plan_days WHERE id=?", (item["day_id"],))
+    place = "park" if day["bonus"] == 1 else day["place"] or "home"   # a workout only gets what its own place has
+    ok = [e for e in eng.usable_exercises(u, place) if e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid]
     # stay in the same body area where there is a choice (a back extra is replaced by a back exercise), then the same kind of movement
     area = eng.area_of(cur)
     pool = [e for e in ok if eng.area_of(e) == area and e["grp"] == cur["grp"]] or [e for e in ok if eng.area_of(e) == area] or [e for e in ok if e["grp"] == cur["grp"]]
@@ -39,14 +39,11 @@ def set_cant(u, ex):
     x("INSERT OR IGNORE INTO cant VALUES(?,?)", (u["id"], ex["slug"]))
     swapped = []
     for it in q("SELECT i.*, d.bonus FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE d.user_id=? AND i.exercise_id=?", (u["id"], ex["id"])):
-        if it["bonus"] == 1:
-            continue
         new = shuffle(u, it["id"])
         if new:
             swapped.append(new["name"])
         else:
             x("DELETE FROM plan_items WHERE id=?", (it["id"],))
-    eng.build_park(u["id"])
     return swapped
 
 
@@ -69,7 +66,9 @@ def block(u):
 def next_block(u):
     """Keep the main lifts, swap the rest for something fresh. Returns [(old name, new name)]."""
     changes, used = [], set()
-    for d in q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY idx", (u["id"],)):
+    for d in q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY place='home' DESC, place, idx", (u["id"],)):
+        if d["place"] != "home":
+            used = set()   # each place rotates on its own
         rows = q("SELECT i.*, e.slug FROM plan_items i JOIN exercises e ON e.id=i.exercise_id WHERE i.day_id=? ORDER BY i.ord", (d["id"],))
         lead = 0   # the big lifts come first and stay; a workout has fewer than three when an area is on low or none
         while lead < min(MAIN, len(rows)) and rows[lead]["slug"] in BIG:
@@ -80,7 +79,8 @@ def next_block(u):
                 old = one("SELECT name FROM exercises WHERE id=?", (it["exercise_id"],))["name"]
                 x("UPDATE plan_items SET exercise_id=? WHERE id=?", (new["id"], it["id"]))
                 used.add(new["id"])
-                changes.append((d["name"], old, new["name"]))
+                if d["place"] == "home":
+                    changes.append((d["name"], old, new["name"]))
     x("UPDATE users SET block=COALESCE(block,1)+1, block_started=?, xp=xp+150 WHERE id=?", (datetime.now().isoformat(timespec="seconds"), u["id"]))
     return changes
 

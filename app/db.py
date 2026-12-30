@@ -79,6 +79,12 @@ def init():
     for table, col, kind in [("plan_days", "fav", "INTEGER DEFAULT 0"), ("users", "activity", "TEXT"), ("users", "kcal_adj", "INTEGER DEFAULT 0"), ("users", "kcal_adj_on", "TEXT"), ("users", "legs", "TEXT"), ("users", "areas", "TEXT")]:
         if col not in [r["name"] for r in c.execute("PRAGMA table_info(%s)" % table)]:
             c.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, kind))
+    if "places" not in [r["name"] for r in c.execute("PRAGMA table_info(users)")]:   # which places a person can train at: 'home,gym'
+        c.execute("ALTER TABLE users ADD COLUMN places TEXT")
+    for table in ("plan_days", "workouts"):   # where a workout is done: home, park or gym
+        if "place" not in [r["name"] for r in c.execute("PRAGMA table_info(%s)" % table)]:
+            c.execute("ALTER TABLE %s ADD COLUMN place TEXT DEFAULT 'home'" % table)
+            c.execute("UPDATE %s SET place='park' WHERE bonus=1" % table)
     for old, new in zip("ABCD", "1234"):   # sessions are numbered now
         c.execute("UPDATE plan_days SET name=? WHERE name=?", ("Day " + new, "Day " + old))
         c.execute("UPDATE workouts SET day_name=? WHERE day_name=?", ("Day " + new, "Day " + old))

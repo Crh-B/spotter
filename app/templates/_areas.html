@@ -29,7 +29,11 @@
       <input type="hidden" name="area_{{ a }}" value="{{ levels[a] }}">
       <span class="seg" role="group" aria-label="{{ a|capitalize }}">{% for l, t in [('none', 'None'), ('low', 'Low'), ('regular', 'Regular'), ('high', 'High')] %}<button type="button" data-level="{{ l }}">{{ t }}</button>{% endfor %}</span></div>
     {% endfor %}
+    <div class="area-row addon" data-area="cardio"><b>Cardio</b>
+      <input type="hidden" name="area_cardio" value="{{ levels.get('cardio', 'none') }}">
+      <span class="seg" role="group" aria-label="Cardio">{% for l, t in [('none', 'None'), ('low', 'Low'), ('regular', 'Regular'), ('high', 'High')] %}<button type="button" data-level="{{ l }}">{{ t }}</button>{% endfor %}</span></div>
   </div>
+  <p class="small muted">Cardio is an optional add-on at the end of a workout. <b>Low:</b> 10 minutes after every second workout. <b>Regular:</b> 15 minutes after every workout. <b>High:</b> 20 minutes after every workout. On any level you can also build a cardio-only session from "Do a different workout today".</p>
   <ul class="small muted area-key">
     <li><i class="lv-high"></i><b>High:</b> a main lift in every workout, plus extra exercises.</li>
     <li><i class="lv-regular"></i><b>Regular:</b> a main lift in every workout, no extras. For legs that is a squat or a deadlift-type lift each time.</li>
@@ -46,7 +50,7 @@
   function draw() {
     var high = 0, on = 0;
     box.querySelectorAll('.area-row').forEach(function (r) {
-      var lv = get(r.dataset.area); if (lv === 'high') high++; if (lv !== 'none') on++;
+      var lv = get(r.dataset.area); if (!r.classList.contains('addon')) { if (lv === 'high') high++; if (lv !== 'none') on++; }
       r.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.level === lv); b.setAttribute('aria-pressed', b.dataset.level === lv); });
     });
     box.querySelectorAll('svg [data-area]').forEach(function (s) { s.setAttribute('class', 'lv-' + get(s.dataset.area)); });

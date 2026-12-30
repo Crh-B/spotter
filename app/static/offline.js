@@ -29,7 +29,8 @@
   }
   var BODY = [['weight', 'Weight', ' kg', 'Weight in kg'], ['fat_pct', 'Body fat', '%', 'Body fat %'], ['muscle_kg', 'Muscle mass', ' kg', 'Muscle mass in kg'],
               ['water_pct', 'Water', '%', 'Water %'], ['bone_kg', 'Bone mass', ' kg', 'Bone mass in kg']];
-  var liftPick = null;
+  var liftPick = null, asking = false;
+  var PLACE = { home: ['Home', '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 23L24 7l18 16"/><path d="M11 20v20h26V20"/><path d="M20 40V28h8v12"/></svg>'], park: ['Park', '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="17" r="11"/><path d="M24 14v28M24 26l6-5M24 21l-5-4"/><path d="M8 42h32"/></svg>'], gym: ['Gym', '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 24h40"/><rect x="8" y="14" width="5" height="20" rx="1.5"/><rect x="14" y="18" width="4" height="12" rx="1"/><rect x="35" y="14" width="5" height="20" rx="1.5"/><rect x="30" y="18" width="4" height="12" rx="1"/></svg>'] };
 
   function person() {
     var pack = S.pack(), who = S.jget('spotter:who', null);
@@ -97,7 +98,7 @@
     h += '</section>';
 
     // sessions
-    var main = p.days.filter(function (d) { return !d.bonus; }).sort(function (a, b) { return a.idx - b.idx; }), bonus = p.days.filter(function (d) { return d.bonus; });
+    var main = p.days.filter(function (d) { return !d.bonus && (d.place || 'home') === 'home'; }).sort(function (a, b) { return a.idx - b.idx; }), bonus = p.days.filter(function (d) { return d.bonus; });
     var open = p.days.filter(function (d) { return S.jget('spotter:local:' + p.id + ':' + d.id, null); });
     var pos = 0; main.forEach(function (d, i) { if (d.idx === p.next_idx) pos = i; });
     var nxt = main.length ? main[(pos + pend.filter(function (w) { return !w.bonus; }).length) % main.length] : null;
@@ -113,10 +114,29 @@
     else if (nxt) {
       var t = new Date(), today = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
       var trained = p.last === today || pend.some(function (w) { return String(w.finished || '').slice(0, 10) === today; });
-      h += (trained ? '<h2>Done for today</h2><p class="good">Today\'s session is logged. ' + lab(nxt) + ' is next, ideally after a day\'s rest.</p>' + btn(nxt, 'ghost', 'Start ' + lab(nxt) + ' now anyway')
-                    : '<h2>Next up</h2>' + btn(nxt, '', 'Start ' + lab(nxt))) + '<p class="muted small">' + esc(nxt.summary) + '</p>' +
-        (missing['/offline/day/' + nxt.id] ? '' : '<a class="btn ghost" href="/offline/day/' + nxt.id + '?preview=1">Preview ' + lab(nxt) + '</a>');
-      main.concat(bonus).forEach(function (d) { if (d.id !== nxt.id) h += btn(d, 'ghost', (d.bonus === 2 ? 'Yours: ' : d.bonus ? 'Bonus: ' : '') + lab(d)); });
+      // the same workout as done at each place: Start asks which
+      var slot = S.label(p, { name: '' }).replace(/ · $/, ''), lastPlace = S.jget('spotter:place:' + p.id, null) || p.place || 'home';
+      var vars = p.days.filter(function (d) { return !d.bonus && d.idx === nxt.idx; });
+      var mine = (p.places || ['home']).filter(function (k) { return vars.some(function (v) { return (v.place || 'home') === k; }); });
+      var only = mine.length === 1 && !(mine[0] === 'gym' && p.gym_ready === false) ? vars.filter(function (v) { return (v.place || 'home') === mine[0]; })[0] : null;
+      if (only) {   // one place to train at: nothing to ask
+        h += (trained ? '<h2>Done for today</h2><p class="good">Today\'s session is logged. ' + esc(slot) + ' is next, ideally after a day\'s rest.</p>' + btn(only, 'ghost', 'Start ' + esc(slot) + ' · ' + esc(only.name) + ' now anyway')
+                      : '<h2>Next up</h2>' + btn(only, '', 'Start ' + esc(slot) + ' · ' + esc(only.name))) + '<p class="muted small">' + esc(only.summary) + '</p>' +
+          (missing['/offline/day/' + only.id] ? '' : '<a class="btn ghost" href="/offline/day/' + only.id + '?preview=1">Preview ' + esc(only.name) + '</a>');
+      } else {
+      h += (trained ? '<h2>Done for today</h2><p class="good">Today\'s session is logged. ' + esc(slot) + ' is next, ideally after a day\'s rest.</p><button type="button" class="btn ghost" id="ostart">Start ' + esc(slot) + ' now anyway</button>'
+                    : '<h2>Next up</h2><button type="button" class="btn" id="ostart">Start ' + esc(slot) + '</button>');
+      if (asking) h += '<div id="owhere"><h3>Where are you working out today?</h3>' + ['home', 'park', 'gym'].map(function (k) {
+        var d = vars.filter(function (v) { return (v.place || 'home') === k; })[0], url = d && '/offline/day/' + d.id;
+        if (!d || (p.places && p.places.indexOf(k) < 0)) return '';
+        if (k === 'gym' && p.gym_ready === false) return '<div class="place off"><span class="placebtn"><span class="pico">' + PLACE[k][1] + '</span><span class="ptext"><b>Gym</b><small class="muted">Spotter has not been told what your gym has yet. That needs the server on: start a gym session from the full app once.</small></span></span></div>';
+        if (missing[url]) return '<div class="place off"><span class="placebtn"><span class="pico">' + PLACE[k][1] + '</span><span class="ptext"><b>' + PLACE[k][0] + '</b><small class="muted">Not downloaded yet. It will be the next time the server is on.</small></span></span></div>';
+        return '<div class="place' + (k === lastPlace ? ' last' : '') + '"><a class="placebtn" data-place="' + k + '" href="' + url + '"><span class="pico">' + PLACE[k][1] + '</span><span class="ptext"><b>' + PLACE[k][0] + '</b>' +
+          (k === lastPlace ? ' <small class="muted">last time</small>' : '') + '<span>' + esc(d.name) + '</span><small class="muted">' + esc(d.summary) + '</small></span></a><a class="small" href="' + url + '?preview=1">Preview</a></div>';
+      }).join('') + '</div>';
+      else h += '<p class="muted small">Start asks where you are training today.</p>';
+      }
+      ((p.places || ['home']).indexOf('home') >= 0 ? main : []).concat(bonus).forEach(function (d) { if (d.id !== nxt.id) h += btn(d, 'ghost', (d.bonus === 2 ? 'Yours: ' : d.bonus ? 'Bonus: ' : '') + lab(d)); });
     } else h += '<p>No plan on this phone yet.</p>';
     h += '</section>';
 
@@ -157,6 +177,9 @@
 
     root.innerHTML = h;
     if (location.hash === '#body') toBody();
+    var os = document.getElementById('ostart');
+    if (os) os.addEventListener('click', function () { asking = !asking; draw(); var w = document.getElementById('owhere'); if (w) w.scrollIntoView({ block: 'nearest' }); });
+    root.querySelectorAll('a.placebtn[data-place]').forEach(function (a) { a.addEventListener('click', function () { S.jset('spotter:place:' + p.id, a.dataset.place); }); });
     var bf = document.getElementById('bodyform'), lp = document.getElementById('liftpick');
     if (lp) lp.addEventListener('change', function () { liftPick = +lp.value; draw(); });
     if (bf) bf.addEventListener('submit', function (e) {

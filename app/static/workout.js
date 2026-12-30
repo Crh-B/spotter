@@ -39,12 +39,14 @@
   function verdict(card, reps, rir, row) {
     var lo = +card.dataset.lo, hi = +card.dataset.hi, risky = card.dataset.risky === '1';
     if (!reps) return ['', ''];
+    if (card.dataset.unit === 'min') return ['Logged', 'ok'];
     if (reps < lo) return [card.dataset.weighted === '1' ? 'Too heavy' : 'Below target', 'down'];
     if (rir === '') return ['Logged', 'hold'];
     rir = +rir;
     if (rir >= 4 && reps >= hi) return [card.dataset.weighted !== '1' ? 'Easy, make it harder' : canGoUp(row) ? 'Too light, go up' : 'Easy: add reps or slow them down', 'up'];
     if (rir >= 4) return ['Easy, do more reps', 'up'];
     if (rir === 0 && risky) return ['Too close, no safeties', 'down'];
+    if (reps > hi) return [card.dataset.weighted !== '1' ? 'Past the target, make it harder' : canGoUp(row) ? 'More weight, fewer reps' : 'Past the range: slow the reps down', 'up'];
     if (reps >= hi && rir >= 1) return ['Top of range', 'up'];
     if (rir === 0) return ['Max effort', 'hold'];
     return ['On target', 'ok'];
@@ -416,7 +418,7 @@
       if (!sets.length) { alert('Log at least one set before finishing.'); return; }
       var box = jget('spotter:outbox', {}) || {};
       box.workouts = box.workouts || []; box.water = box.water || []; box.levels = box.levels || [];
-      box.workouts.push({ cid: sess.cid, uid: LOCAL.uid, day_idx: LOCAL.day_idx, day_name: LOCAL.day_name, bonus: LOCAL.bonus, items: LOCAL.items, skipped: skipList(),
+      box.workouts.push({ cid: sess.cid, uid: LOCAL.uid, day_idx: LOCAL.day_idx, day_name: LOCAL.day_name, bonus: LOCAL.bonus, place: LOCAL.place || 'home', items: LOCAL.items, skipped: skipList(),
         started: sess.started, finished: stamp(), warm: !!sess.warm, cool: !!sess.cool, sets: sets });
       if (!jset('spotter:outbox', box)) { alert('Could not save on this phone (storage is full or blocked). Keep this page open and try again.'); return; }
       try { localStorage.removeItem(LKEY); } catch (e) {}
@@ -534,11 +536,13 @@
     b.addEventListener('click', function () {
       if (activeBtn === b) { clear(true); bar.hidden = true; return; }
       var row = b.closest('.set'), card = b.closest('.ex'), lo = +card.dataset.lo, hi = +card.dataset.hi, t0 = Date.now(), hitLo = false, hitHi = false;
-      open(b, b.dataset.label + ' · aim for ' + lo + '-' + hi + ' s');
+      var mins = card.dataset.unit === 'min', goal = mins ? (parseInt(card.dataset.target, 10) || lo) : 0;
+      if (mins) { lo = Math.round(goal * 30); hi = goal * 60; }   // cardio is timed in minutes: one beep at half way, two at the target
+      open(b, b.dataset.label + (mins ? ' · aim for ' + goal + ' min' : ' · aim for ' + lo + '-' + hi + ' s'));
       b.textContent = 'Stop';
       onStop = function () {
         b.textContent = 'Start';
-        row.querySelector('.reps').value = Math.max(1, Math.round((Date.now() - t0) / 1000));
+        row.querySelector('.reps').value = Math.max(1, Math.round((Date.now() - t0) / (mins ? 60000 : 1000)));
         paint(card, row); send(card, row);
       };
       clock.textContent = '0:00';

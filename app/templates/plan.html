@@ -3,6 +3,8 @@
 {% block body %}
 <h1>Plan <small class="muted">{{ stages[u.stage].name }} · {{ stages[u.stage].days }} a week</small></h1>
 <p class="muted small">Workouts rotate in order and are named after what they mostly train. Leave at least a day between them. The first three exercises of each day are your main lifts and stay the same so progress can be tracked. The rest rotate each block, which is {{ block.total }} sessions (block {{ block.n }}: {{ block.done }} done), or tap "Try something new" on any exercise.</p>
+<div class="chips placetabs">{% for k, n, ready in places %}{% if ready %}<a class="chip{{ ' on' if k == place }}" href="/plan?place={{ k }}">{{ n }}</a>{% endif %}{% endfor %}</div>
+<p class="muted small">{% if place == 'home' %}These are your workouts as done at home.{% elif place == 'gym' %}The same workouts as done at a gym: each slot is filled from what a gym has. Untick anything yours lacks under "At the gym" on the <a href="/equipment">Kit page</a>.{% else %}The same workouts as done at the park, built from the park kit you ticked and moves that need none.{% endif %} Start asks which place you are at.</p>
 {% if shuffled %}<p class="good">{{ shuffled }}</p>{% endif %}
 {% for d in plan %}
 <section class="card">
@@ -10,9 +12,9 @@
   <div class="exgrid">
   {% for it in d['items'] %}
   <details class="tile {{ 'plan' if lasts.get(it.id) else 'todo' }}">
-    <summary><b>{{ names.get(it.id, it.name) }}</b><span class="muted small">{{ it.muscles.split(',')[0] }} · {{ it.sets }} × {{ it.lo }}-{{ it.hi }}{{ ' s' if it.load == 'time' }}</span>
+    <summary><b>{{ names.get(it.id, it.name) }}</b><span class="muted small">{{ it.muscles.split(',')[0] }} · {{ it.sets }} × {{ it.lo }}-{{ it.hi }}{{ ' s' if it.load == 'time' }}{{ ' min' if it.load == 'cardio' }}</span>
       <span class="state small">{{ 'Last done ' + lasts[it.id] if lasts.get(it.id) else 'Not done yet' }}</span></summary>
-    <p class="small muted">{{ it.muscles }}{% if bench(it) %} · bench {{ bench(it) }}{% endif %}</p>
+    <p class="small muted">{{ it.muscles }}{% set bt = bench(it) if place == 'home' else bench(it, {}) %}{% if bt %} · bench {{ bt }}{% endif %}</p>
     {{ visual(it.slug)|safe }}
     <p class="small">{{ it.cues }}</p>
     <form method="post" action="/plan/swap/{{ it.item_id }}" class="swap">

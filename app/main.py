@@ -20,6 +20,7 @@ ladders.migrate()
 eng.seed_fresh()
 eng.relabel()
 eng.refresh_park()
+eng.migrate_gym()
 
 
 def secret():
@@ -44,8 +45,11 @@ T.env.filters["kg"] = eng.fmt
 T.env.globals["diagram"] = diagram
 T.env.globals["visual"] = media.visual
 T.env.globals["bench"] = eng.bench_text
+T.env.globals["place_names"] = eng.PLACES
+T.env.globals["my_places"] = eng.my_places
 app.mount("/media", StaticFiles(directory=media.DIR), name="media")
 T.env.globals["one_day"] = timedelta(days=1)
+T.env.globals["icons"] = {'home': '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 23L24 7l18 16"/><path d="M11 20v20h26V20"/><path d="M20 40V28h8v12"/></svg>', 'park': '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="17" r="11"/><path d="M24 14v28M24 26l6-5M24 21l-5-4"/><path d="M8 42h32"/></svg>', 'gym': '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 24h40"/><rect x="8" y="14" width="5" height="20" rx="1.5"/><rect x="14" y="18" width="4" height="12" rx="1"/><rect x="35" y="14" width="5" height="20" rx="1.5"/><rect x="30" y="18" width="4" height="12" rx="1"/></svg>'}
 GOALS = {"recomp": "Lose fat and build muscle", "fat_loss": "Lose fat and tone up", "muscle": "Build muscle", "fitness": "General fitness"}
 
 
@@ -54,7 +58,15 @@ def area_levels(f):
     lv = {a: (f.get("area_" + a) if f.get("area_" + a) in eng.LEVELS else "regular") for a in eng.AREA_KEYS}
     if all(v == "none" for v in lv.values()):
         lv = {a: "regular" for a in eng.AREA_KEYS}
-    return ",".join("%s:%s" % (a, v) for a, v in lv.items()), ",".join(a for a, v in lv.items() if v == "high")
+    high = ",".join(a for a, v in lv.items() if v == "high")
+    lv["cardio"] = f.get("area_cardio") if f.get("area_cardio") in eng.LEVELS else "none"   # an add-on, not a body area: off unless asked for
+    return ",".join("%s:%s" % (a, v) for a, v in lv.items()), high
+
+
+def place_list(f):
+    """The places ticked on a form, as stored text. Nothing ticked means home."""
+    got = [p for p in eng.PLACES if f.get("place_" + p)]
+    return ",".join(got or ["home"])
 
 
 def me(request):
@@ -116,7 +128,7 @@ async def add(request: Request):
     uid = x("INSERT INTO users(name,sex,birth_year,height_cm,goal,focus,spine_care,created) VALUES(?,?,?,?,?,?,?,?)",
             (name, "f" if f.get("sex") == "f" else "m", today.year - int(age) if age and 10 <= age <= 100 else None, height if height and 100 <= height <= 230 else None,
              f.get("goal") if f.get("goal") in GOALS else "recomp", area_levels(f)[1], 1 if f.get("spine_care") else 0, today.isoformat()))
-    x("UPDATE users SET areas=? WHERE id=?", (area_levels(f)[0], uid))
+    x("UPDATE users SET areas=?, places=? WHERE id=?", (area_levels(f)[0], place_list(f), uid))
     if f.get("activity") in fuel.ACTIVITY:
         x("UPDATE users SET activity=? WHERE id=?", (f.get("activity"), uid))
     weight, muscle = num(f.get("weight")), num(f.get("muscle_kg"))
@@ -135,6 +147,8 @@ async def add(request: Request):
             data = None
     if data is not None:
         kit.save(data, uid, quiet=True)   # builds the plan from the kit just entered
+        if any(v for k, v in (data.get("gear") or {}).items() if k.startswith("park_") or k in ("pullup_park", "dips_park")) and not f.get("place_park"):
+            x("UPDATE users SET places=places || ',park' WHERE id=?", (uid,))   # they ticked park kit a step later: the park is one of their places
     else:
         eng.build_plan(uid)
     request.session["uid"] = uid
@@ -177,10 +191,17 @@ def home(request: Request):
     goal, trained = eng.water_goal(u)
     last = one("SELECT MAX(finished) f FROM workouts WHERE user_id=? AND finished IS NOT NULL", (u["id"],))["f"]
     nxt_day = eng.next_day(u["id"])
+    where = []
+    for key, name, ready in eng.places(u):
+        d = eng.next_day(u["id"], key) if ready else None
+        names = [ladders.name(u["id"], i) for i in q("SELECT e.* FROM plan_items i JOIN exercises e ON e.id=i.exercise_id WHERE i.day_id=? ORDER BY i.ord", (d["id"],))] if d else []
+        where.append(dict(key=key, name=name, ready=bool(d and names), day=d, setup=key == "gym" and not eng.gym_set(), summary=", ".join(names[:3]) + (" + %d more" % (len(names) - 3) if len(names) > 3 else "")))
+    wk_now = eng.week(u)
+    slot_label = eng.slot(wk_now["no"], wk_now["done"] if wk_now["active"] else 0, wk_now["target"])
     done_today = bool(one("SELECT 1 FROM workouts WHERE user_id=? AND finished LIKE ?", (u["id"], date.today().isoformat() + "%")))
     pause_row = one("SELECT * FROM pauses WHERE user_id=? AND end>? ORDER BY start", (u["id"], date.today().isoformat()))
     return page(request, "home.html", u, outlook=eng.outlook(u), fresh=eng.fresh(u["id"]), done_today=done_today, pause=pause_row, today=date.today().isoformat(), nxt_label=eng.label(u["id"], nxt_day) if nxt_day else "", session_no=eng.session_no(u["id"]), block=variety.block(u), block_flash=request.session.pop("block", None), house=house, last=eng.ago(last), wk=wk, week_end=int(datetime.combine(wk["end"], datetime.min.time()).timestamp() * 1000) if wk["active"] else 0, day=eng.today(u), water_goal=goal, trained=trained, habits=eng.HABITS, nxt=eng.next_day(u["id"]), open_w=open_w,
-                bonus=q("SELECT * FROM plan_days WHERE user_id=? AND bonus=1", (u["id"],)),
+                where=where, last_place=eng.last_place(u["id"]), slot_label=slot_label,
                 badges=badges + locked, achievements=eng.achievements(u), tiers=eng.TIERS, up=eng.can_level_up(u), done=wk["done"], target=wk["target"], streak=wk["streak"])
 
 
@@ -203,6 +224,8 @@ async def start(request: Request, day_id: int):
     d = u and one("SELECT * FROM plan_days WHERE id=? AND user_id=?", (day_id, u["id"]))
     if not d:
         return go("/")
+    if d["place"] == "gym" and not eng.gym_set():   # the first gym session: ask what the gym has, then start
+        return go("/gym?then=%s" % ("next" if not d["bonus"] else "home"))
     x("DELETE FROM workouts WHERE user_id=? AND finished IS NULL AND warm=0 AND cool=0 AND id NOT IN (SELECT workout_id FROM sets)", (u["id"],))
     open_w = one("SELECT id FROM workouts WHERE user_id=? AND finished IS NULL ORDER BY id DESC", (u["id"],))
     if open_w:   # never start a blank session over one that already has work logged
@@ -214,8 +237,8 @@ async def start(request: Request, day_id: int):
         items = [i for i in items if i["eid"] not in gone]
     else:
         skips = []
-    wid = x("INSERT INTO workouts(user_id,day_idx,day_name,bonus,stage,plan,started,skipped) VALUES(?,?,?,?,?,?,?,?)",
-            (u["id"], d["idx"], eng.label(u["id"], d), d["bonus"], u["stage"], json.dumps(items), datetime.now().isoformat(timespec="seconds"), json.dumps(skips) if skips else None))
+    wid = x("INSERT INTO workouts(user_id,day_idx,day_name,bonus,stage,plan,started,skipped,place) VALUES(?,?,?,?,?,?,?,?,?)",
+            (u["id"], d["idx"], eng.label(u["id"], d), d["bonus"], u["stage"], json.dumps(items), datetime.now().isoformat(timespec="seconds"), json.dumps(skips) if skips else None, d["place"] or "home"))
     return go("/workout/%d" % wid)
 
 
@@ -248,15 +271,16 @@ def workout(request: Request, wid: int):
     w = u and one("SELECT * FROM workouts WHERE id=? AND user_id=?", (wid, u["id"]))
     if not w:
         return go("/")
-    safeties = "safeties" in eng.have_gear()
+    place = w["place"] if w["place"] in eng.PLACES else "home"
+    safeties = "safeties" in eng.have_gear("gym" if place == "gym" else None)
     cards, groups = [], set()
     for it in json.loads(w["plan"]):
         ex = one("SELECT * FROM exercises WHERE id=?", (it["eid"],))
         groups.add(ex["grp"])
         done = {s["set_no"]: s for s in q("SELECT * FROM sets WHERE workout_id=? AND exercise_id=?", (wid, ex["id"]))}
-        sug = eng.suggest(u, ex, safeties)
+        sug = eng.suggest(u, ex, safeties, place)
         cards.append(dict(ex=ex, sets=it["sets"], done=done, last=eng.last_done(u["id"], ex["id"], wid), seen=bool(eng.history(u["id"], ex["id"], 1)),
-                          sug=sug, ramp=[] if w["finished"] else support.ramp(ex, sug["kg"]), opts=eng.loads(ex["load"], "rack" in ex["needs"]), lad=ladders.info(u["id"], ex),
+                          sug=sug, ramp=[] if w["finished"] else support.ramp(ex, sug["kg"], place), opts=eng.loads(ex["load"], "rack" in ex["needs"], place), lad=ladders.info(u["id"], ex),
                           unit=eng.unit(ex), risky=bool(ex["solo"] and not safeties)))
     legs = sum(1 for c in cards if c["ex"]["grp"] in support.LOWER)
     summary = json.loads(w["summary"]) if w["summary"] else None
@@ -267,8 +291,16 @@ def workout(request: Request, wid: int):
         if ex:
             why = dict(sore="sore " + eng.listing([labels[p] for p in s["parts"]]) if s["parts"] else "sore", time="short on time", pain="pain or injury", kit="kit not available", mood="not today").get(s["reason"], "")
             skipped.append(ladders.name(u["id"], ex) + (" (%s)" % why if why else ""))
-    return page(request, "workout.html", u, w=w, cards=cards, summary=summary, skipped=skipped, flash=request.session.pop("flash", None),
-                warmup=warm_items(u, groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] == 1 else None), cooldown=cool_items(u, groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] == 1 else None), resumed=request.query_params.get("resumed"))
+    away = away_gear(place, w["bonus"])
+    return page(request, "workout.html", u, w=w, cards=cards, summary=summary, skipped=skipped, flash=request.session.pop("flash", None), place=place,
+                warmup=warm_items(u, groups, turn_no(w["started"]), legs, away), cooldown=cool_items(u, groups, turn_no(w["started"]), legs, away), resumed=request.query_params.get("resumed"))
+
+
+def away_gear(place, bonus=0):
+    """What the warm-up and cool-down can use away from home: the park's or gym's kit. None at home."""
+    if place == "gym":
+        return eng.have_gear("gym") | {"gym"}
+    return eng.have_gear() if place == "park" or bonus == 1 else None
 
 
 def turn_no(day):
@@ -463,24 +495,26 @@ def offline_day(request: Request, day_id: int):
     u = d and one("SELECT * FROM users WHERE id=?", (d["user_id"],))
     if not u:
         return Response("This plan day no longer exists. Open Spotter with the server on to refresh.", 404)
-    safeties = "safeties" in eng.have_gear()
+    place = "park" if d["bonus"] == 1 else d["place"] if d["place"] in eng.PLACES else "home"
+    safeties = "safeties" in eng.have_gear("gym" if place == "gym" else None)
     cards, groups, items = [], set(), []
     rows = q("SELECT * FROM plan_items WHERE day_id=? ORDER BY ord", (day_id,))
-    in_day, usable = {r["exercise_id"] for r in rows}, eng.usable_exercises(u)
+    in_day, usable = {r["exercise_id"] for r in rows}, eng.usable_exercises(u, place)
     for it in rows:
         ex = one("SELECT * FROM exercises WHERE id=?", (it["exercise_id"],))
         groups.add(ex["grp"])
         items.append(dict(eid=ex["id"], sets=it["sets"]))
-        sug = eng.suggest(u, ex, safeties)
+        sug = eng.suggest(u, ex, safeties, place)
         cards.append(dict(ex=ex, sets=it["sets"], done={}, last=eng.last_date(u["id"], ex["id"]), seen=bool(eng.history(u["id"], ex["id"], 1)),
-                          sug=sug, ramp=support.ramp(ex, sug["kg"]), opts=eng.loads(ex["load"], "rack" in ex["needs"]), lad=ladders.info(u["id"], ex), unit=eng.unit(ex), risky=bool(ex["solo"] and not safeties),
+                          sug=sug, ramp=support.ramp(ex, sug["kg"], place), opts=eng.loads(ex["load"], "rack" in ex["needs"], place), lad=ladders.info(u["id"], ex), unit=eng.unit(ex), risky=bool(ex["solo"] and not safeties),
                           parts=eng.parts(ex), name=ladders.name(u["id"], ex),
                           alts=[dict(id=e["id"], name=ladders.name(u["id"], e), muscles=e["muscles"]) for e in usable if e["grp"] == ex["grp"] and e["id"] not in in_day]))
-    local = dict(uid=u["id"], who=u["name"], day_id=d["id"], day_idx=d["idx"], day_name=eng.label(u["id"], d), name=d["name"], bonus=d["bonus"], items=items)
+    local = dict(uid=u["id"], who=u["name"], day_id=d["id"], day_idx=d["idx"], day_name=eng.label(u["id"], d), name=d["name"], bonus=d["bonus"], place=place, items=items)
     legs = sum(1 for c in cards if c["ex"]["grp"] in support.LOWER)
     w = dict(id=0, day_name=eng.label(u["id"], d), started="", finished=None, warm=0, cool=0, xp=0)
-    return T.TemplateResponse(request, "workout.html", dict(u=None, shell=True, w=w, cards=cards, summary=None, flash=None, local=local, skipped=[], parts=[(k, label, eng.PART_WORDS[k]) for k, label, _ in eng.PARTS],
-                              warmup=warm_items(u, groups, turn_no(""), legs, eng.have_gear() if d["bonus"] == 1 else None), cooldown=cool_items(u, groups, turn_no(""), legs, eng.have_gear() if d["bonus"] == 1 else None), resumed=None),
+    away = away_gear(place, d["bonus"])
+    return T.TemplateResponse(request, "workout.html", dict(u=None, shell=True, w=w, cards=cards, summary=None, flash=None, local=local, skipped=[], parts=[(k, label, eng.PART_WORDS[k]) for k, label, _ in eng.PARTS], place=place,
+                              warmup=warm_items(u, groups, turn_no(""), legs, away), cooldown=cool_items(u, groups, turn_no(""), legs, away), resumed=None),
                               headers={"Cache-Control": "no-store"})
 
 
@@ -712,16 +746,21 @@ def suggestions(request: Request):
 
 # ---------- exercise catalogue ----------
 @app.get("/exercises")
-def exercises(request: Request, part: str = "", kit: str = ""):
+def exercises(request: Request, part: str = "", kit: str = "", where: str = ""):
     u = me(request)
     if not u:
         return go("/who")
+    where = where if where in eng.PLACES else ""
+    if where and not part and not kit:
+        part = "all"
     all_e, ks = catalogue.entries(u), catalogue.kits()
-    title, sections = catalogue.view(u, part or None, kit or None)
+    title, sections = catalogue.view(u, part or None, kit or None, where or None)
     for k in ks:
         k["count"] = sum(1 for e in all_e if catalogue.uses(e["ex"], k))
-    return page(request, "catalogue.html", u, here=str(request.url.path) + ("?" + request.url.query if request.url.query else ""), total=len(all_e), part=part, kit=kit, title=title, sections=sections, count=sum(len(l) for _, l in sections),
-                area_chips=[(k, n, sum(1 for e in all_e if e["main"] == k)) for k, n, _ in catalogue.AREAS], kit_chips=ks)
+    base = "/exercises?" + ("part=%s" % part if part else "kit=%s" % kit)
+    return page(request, "catalogue.html", u, here=str(request.url.path) + ("?" + request.url.query if request.url.query else ""), total=len(all_e), part=part, kit=kit, where=where, base=base, title=title, sections=sections, count=sum(len(l) for _, l in sections),
+                area_chips=[(k, n, sum(1 for e in all_e if e["main"] == k)) for k, n, _ in catalogue.AREAS], kit_chips=[k for k in ks if not k.get("gym")], gym_chips=[k for k in ks if k.get("gym")],
+                place_chips=[(k, n, sum(1 for e in all_e if k in e["where"]), k in eng.my_places(u)) for k, n in eng.PLACES.items()])
 
 
 # ---------- your own exercise clips ----------
@@ -778,11 +817,13 @@ def plan(request: Request):
     u = me(request)
     if not u:
         return go("/who")
-    ok = eng.usable_exercises(u)
+    mine = eng.my_places(u)
+    place = request.query_params.get("place") if request.query_params.get("place") in mine else mine[0]
+    ok = eng.usable_exercises(u, place)
     days = {(r["day_idx"], r["bonus"]): eng.ago(r["f"]) for r in q("SELECT day_idx, bonus, MAX(finished) f FROM workouts WHERE user_id=? AND finished IS NOT NULL GROUP BY day_idx, bonus", (u["id"],))}
     lasts = {e["id"]: eng.last_done(u["id"], e["id"]) for e in ok}
     names = {e["id"]: ladders.name(u["id"], e) for e in ok}
-    return page(request, "plan.html", u, names=names, days=days, lasts=lasts, shuffled=request.session.pop("shuffle", None), block=variety.block(u), plan=eng.plan(u["id"]), alts={g: [e for e in ok if e["grp"] == g] for g in {e["grp"] for e in ok}},
+    return page(request, "plan.html", u, names=names, days=days, lasts=lasts, shuffled=request.session.pop("shuffle", None), block=variety.block(u), place=place, places=eng.places(u), plan=eng.plan(u["id"], place) + ([d for d in eng.plan(u["id"]) if d["day"]["bonus"]] if place == "home" else []), alts={g: [e for e in ok if e["grp"] == g] for g in {e["grp"] for e in ok}},
                 up=eng.can_level_up(u))
 
 
@@ -808,7 +849,7 @@ def plan_remove(request: Request, item_id: int):
         else:
             x("DELETE FROM plan_items WHERE id=?", (item_id,))
             request.session["note"] = "%s removed from this workout." % it["name"]
-    return go("/plan")
+    return go("/plan?place=%s" % (day_place(it["day_id"]) if it else "home"))
 
 
 @app.post("/plan/swap/{item_id}")
@@ -816,9 +857,15 @@ async def swap(request: Request, item_id: int):
     u = me(request)
     f = await request.form()
     it = u and one("SELECT i.* FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE i.id=? AND d.user_id=?", (item_id, u["id"]))
-    if it and any(e["id"] == int(f["exercise_id"]) for e in eng.usable_exercises(u)):
+    place = day_place(it["day_id"]) if it else "home"
+    if it and any(e["id"] == int(f["exercise_id"]) for e in eng.usable_exercises(u, place)):
         x("UPDATE plan_items SET exercise_id=?, sets=? WHERE id=?", (int(f["exercise_id"]), max(1, min(6, int(f.get("sets", it["sets"])))), item_id))
-    return go("/plan")
+    return go("/plan?place=%s" % place)
+
+
+def day_place(day_id):
+    d = one("SELECT bonus, place FROM plan_days WHERE id=?", (day_id,))
+    return "home" if not d else "park" if d["bonus"] == 1 else d["place"] if d["place"] in eng.PLACES else "home"
 
 
 @app.post("/api/swap")
@@ -834,7 +881,7 @@ async def api_swap(request: Request):
     if not it:
         return JSONResponse(dict(ok=False, error="That day belongs to someone else. Switch person first."), 403)
     cur = one("SELECT * FROM exercises WHERE id=?", (old,))
-    pick = next((e for e in eng.usable_exercises(u) if e["id"] == new and e["grp"] == cur["grp"]), None)
+    pick = next((e for e in eng.usable_exercises(u, day_place(day_id)) if e["id"] == new and e["grp"] == cur["grp"]), None)
     if not pick or one("SELECT 1 FROM plan_items WHERE day_id=? AND exercise_id=?", (day_id, new)):
         return JSONResponse(dict(ok=False, error="That exercise cannot go there."), 400)
     x("UPDATE plan_items SET exercise_id=? WHERE id=?", (new, it["id"]))
@@ -847,7 +894,8 @@ def plan_shuffle(request: Request, item_id: int):
     if u:
         new = variety.shuffle(u, item_id)
         request.session["shuffle"] = "Swapped in %s." % new["name"] if new else "Nothing else available for that area with your current kit."
-    return go("/plan")
+    it = one("SELECT day_id FROM plan_items WHERE id=?", (item_id,))
+    return go("/plan?place=%s" % (day_place(it["day_id"]) if it else "home"))
 
 
 @app.post("/block/next")
@@ -865,6 +913,40 @@ def rebuild(request: Request):
     if u:
         eng.build_plan(u["id"])
     return go("/plan")
+
+
+# ---------- the gym's kit, asked the first time a gym session is started ----------
+@app.get("/gym")
+def gym_page(request: Request, then: str = ""):
+    u = me(request)
+    if not u:
+        return go("/who")
+    return page(request, "gym.html", u, kit=kit.state(), then=then if then in ("next", "home") else "")
+
+
+@app.post("/gym")
+async def gym_save(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    f = await request.form()
+    try:
+        ticked = json.loads(f.get("kit") or "{}").get("gear") or {}
+    except ValueError:
+        ticked = {}
+    before = eng.have_gear("gym")
+    for k in kit.GYM:
+        x("UPDATE gear SET have=? WHERE key=?", (1 if ticked.get(k) else 0, k))
+    x("INSERT OR REPLACE INTO kv VALUES('gym_set','1')")
+    if eng.have_gear("gym") != before or True:
+        for p in q("SELECT id FROM users"):
+            if one("SELECT 1 FROM plan_days WHERE user_id=? AND bonus=0", (p["id"],)):
+                eng.build_place(p["id"], "gym")
+    d = eng.next_day(u["id"], "gym") if f.get("then") == "next" else None
+    if d:   # carry on into the session they were starting
+        return go("/offline/day/%d?preview=1" % d["id"])
+    request.session["note"] = "Gym kit saved. Your gym workouts are built from it."
+    return go("/equipment" if f.get("then") != "home" else "/")
 
 
 # ---------- equipment ----------
@@ -1048,7 +1130,7 @@ def calendar_month(uid, m=""):
     except (ValueError, TypeError):
         y, mo = (int(last[:4]), int(last[5:7])) if last else (date.today().year, date.today().month)
     key = "%04d-%02d" % (y, mo)
-    rows = q("SELECT id, finished, day_name, bonus, xp FROM workouts WHERE user_id=? AND finished LIKE ? ORDER BY finished, id", (uid, key + "%"))
+    rows = q("SELECT id, finished, day_name, bonus, xp, place FROM workouts WHERE user_id=? AND finished LIKE ? ORDER BY finished, id", (uid, key + "%"))
     by = {}
     for r in rows:
         by.setdefault(int(r["finished"][8:10]), []).append(r)
@@ -1080,7 +1162,7 @@ async def profile_save(request: Request):
     stage = max(1, min(3, int(num(f.get("stage")) or u["stage"])))
     litres = num(f.get("water_l"))
     x("UPDATE users SET activity=? WHERE id=?", (f.get("activity") if f.get("activity") in fuel.ACTIVITY else None, u["id"]))
-    x("UPDATE users SET legs=NULL, areas=? WHERE id=?", (area_levels(f)[0], u["id"]))
+    x("UPDATE users SET legs=NULL, areas=?, places=? WHERE id=?", (area_levels(f)[0], place_list(f), u["id"]))
     x("UPDATE users SET name=?, sex=?, birth_year=?, height_cm=?, goal=?, focus=?, spine_care=?, stage=?, water_goal_ml=? WHERE id=?",
       (str(f.get("name") or u["name"]).strip(), f.get("sex", "m"), num(f.get("birth_year")), num(f.get("height_cm")), f.get("goal", "recomp"),
        area_levels(f)[1], 1 if f.get("spine_care") else 0, stage, int(litres * 1000) if litres and 0.5 <= litres <= 6 else None, u["id"]))
@@ -1094,4 +1176,6 @@ async def profile_save(request: Request):
         request.session["note"] = "Your plan was rebuilt. " + " ".join("%s: %s." % (d["day"]["name"], ", ".join(i["name"] for i in d["items"])) for d in days)
     else:
         request.session["note"] = "Saved. Nothing that affects your plan changed, so your workouts are the same as before."
+    if "gym" in eng.my_places(n) and not eng.gym_set():
+        request.session["note"] += " Your first gym session will ask what your gym has, or you can set it now on the Kit page."
     return go("/profile?saved=1")

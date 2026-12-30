@@ -45,6 +45,18 @@ You need a Linux machine with Docker and the compose plugin.
    ```
 3. Open `http://<your server's address>:8085` from any device on your network.
 
+## Home, park or gym
+
+Pressing Start asks where you are training. The same workout is built from what that place has:
+
+- **Home** uses the kit you entered.
+- **Park** needs "A park" ticked in your profile and what your park has ticked on the Kit page.
+- **Gym** needs "A gym" ticked in your profile. Your first gym session asks what your gym has.
+
+Each person sets their own places in their profile. With only one place, Start goes straight in.
+
+Cardio is off by default. Each person can set it to Low, Regular or High in their profile.
+
 ## Updating
 
 Open **Updates** in Spotter's menu. When a new version is out it says so, shows what changed, and has an **Update now** button. Spotter downloads the new version and restarts by itself, and your profiles and history are kept.

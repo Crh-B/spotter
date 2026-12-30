@@ -9,6 +9,11 @@
   <select name="activity"><option value="">Not set</option>{% for k, v in activity.items() %}<option value="{{ k }}" {{ 'selected' if p and p.activity==k }}>{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
 <label>Main goal
   <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}" {{ 'selected' if p and p.goal==k }}>{{ v }}</option>{% endfor %}</select></label>
+<fieldset><legend>Where you can train</legend>
+{% set mine = my_places(p) if p else ['home'] %}
+<div class="chips">{% for k, n in [('home', 'At home'), ('park', 'A park or outdoor gym'), ('gym', 'A gym')] %}<label class="chip"><input type="checkbox" name="place_{{ k }}" {{ 'checked' if k in mine }}> {{ n }}</label>{% endfor %}</div>
+<p class="muted small">Tick every place you have access to. With more than one, Start asks where you are that day. With one, it starts straight away.</p>
+</fieldset>
 <fieldset><legend>How much of each body area</legend>
 {% include "_areas.html" %}
 </fieldset>

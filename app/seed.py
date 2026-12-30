@@ -186,6 +186,74 @@ E = [
   "Hang from the pull-up bar with hands shoulder-width apart, palms facing away, thumbs wrapped. Arms straight, shoulders pulled slightly down away from your ears. Hold. Log the seconds.","Hang from one hand at a time for half the time each"),
 ]
 
+# ---- gym machines and cables. load: mach (weight-stack or plate machine) | cable (cable column)
+E += [
+ ("leg_press","Leg press","squat","Quads, glutes","mach","gym_leg_press",8,12,0,0,60,40,0,
+  "Sit back in the seat with your feet shoulder width in the middle of the plate. Release the catches, lower the plate until your knees are at about 90 degrees with your lower back still on the pad, then press back up without locking the knees hard. Put the catches back before you get out.",""),
+ ("leg_ext","Leg extension","legs","Quads","mach","gym_leg_ext",10,15,0,0,25,15,0,
+  "Set the back pad so your knees line up with the machine's pivot and the roller sits just above your ankles. Straighten your legs, pause for a second at the top, lower slowly.",""),
+ ("leg_curl","Leg curl","legs","Hamstrings","mach","gym_leg_curl",10,15,0,0,25,15,0,
+  "Seated or lying, with the roller just above your heels and your knees in line with the pivot. Curl your heels towards your backside, pause, lower slowly. Keep your hips down on the pad.",""),
+ ("hip_abduction","Hip abduction machine","legs","Glutes","mach","gym_hip",12,15,0,0,30,25,0,
+  "Sit tall with the pads on the outside of your knees. Push your knees apart as far as they go, pause, bring them back slowly without letting the weights touch down.",""),
+ ("chest_press_m","Chest press machine","push","Chest, triceps, front shoulders","mach","gym_chest_press",8,12,0,0,30,15,0,
+  "Set the seat so the handles are level with the middle of your chest. Shoulder blades back against the pad, press the handles forward until your arms are nearly straight, return slowly until your hands are beside your chest.",""),
+ ("pec_deck","Pec deck fly","chest","Chest","mach","gym_pec_deck",10,15,0,0,25,15,0,
+  "Seat set so your hands are at chest height, a slight bend in the elbows. Bring the handles together in front of your chest in a wide hugging arc, squeeze, open slowly until you feel a stretch.",""),
+ ("shoulder_press_m","Shoulder press machine","vpush","Shoulders, triceps","mach","gym_shoulder_press",8,12,0,0,20,10,0,
+  "Seat set so the handles start at ear height. Back against the pad, press overhead until your arms are nearly straight, lower to ear height. Do not arch your lower back off the pad.",""),
+ ("lat_pulldown","Lat pulldown","pull","Lats, biceps","mach","gym_pulldown",8,12,0,0,35,20,0,
+  "Grip the bar just wider than your shoulders, palms away, thighs locked under the pads. Lean back slightly and pull the bar to your upper chest, elbows driving down to your sides. Let it rise under control until your arms are straight.",""),
+ ("cable_row","Seated cable row","pull","Upper back, lats, biceps","mach","gym_row",8,12,0,0,35,20,0,
+  "Feet on the plates, knees slightly bent, sit tall. Pull the handle to your lower ribs, squeezing the shoulder blades together, then let your arms go straight again. Your body stays upright: no rocking back and forth.",""),
+ ("cable_fly","Cable fly","chest","Chest","cable","gym_cables",10,15,0,0,7.5,5,0,
+  "Pulleys at shoulder height, one handle in each hand, one foot forward. With a slight bend in the elbows, bring your hands together in front of your chest in a wide arc, squeeze, open slowly. The weight shown is for each side.",""),
+ ("tri_pushdown","Triceps pushdown","arms","Triceps","cable","gym_cables",10,15,0,0,15,7.5,0,
+  "Pulley at the top, rope or short bar. Elbows pinned to your sides, push down until your arms are straight, return until your forearms are just above level. Only the forearms move.",""),
+ ("cable_curl","Cable curl","arms","Biceps","cable","gym_cables",10,15,0,0,12.5,7.5,0,
+  "Pulley at the bottom, short bar, palms up. Elbows pinned to your sides, curl the bar to your shoulders, lower slowly all the way.",""),
+ ("face_pull","Face pull","shoulders","Rear shoulders, upper back","cable","gym_cables",12,15,0,0,12.5,7.5,0,
+  "Pulley at head height with the rope. Pull the rope towards your eyes, elbows high and wide, hands finishing beside your ears. Pause, return slowly. Keep it light.",""),
+ ("cable_lateral","Cable lateral raise","shoulders","Side shoulders","cable","gym_cables",12,15,0,0,5,2.5,1,
+  "Pulley at the bottom, stand side-on and hold the handle in the far hand. Raise your arm out to the side to shoulder height with a slight elbow bend, lower slowly. All reps one side, then the other.",""),
+ ("cable_crunch","Cable crunch","core","Abs","cable","gym_cables",10,15,0,0,20,10,0,
+  "Kneel facing the column with the rope held beside your head. Curl your ribs down towards your hips, rounding your back, then return slowly. The hips stay still: the movement is all in the middle.",""),
+ ("back_ext","Back extension","hinge","Lower back, glutes, hamstrings","body","gym_back_ext",8,15,1,0,0,0,0,
+  "Hips on the pad, heels hooked, arms across your chest. Bend forward at the hips with a flat back, then raise your body until it is in a straight line with your legs. Do not lean back past straight.","Hold a weight plate against your chest"),
+]
+
+# ---- cardio. load: cardio (logged in minutes). Steady effort: breathing hard but able to speak in short sentences.
+E += [
+ ("c_treadmill","Treadmill","cardio","Cardio, legs","cardio","gym_treadmill",10,20,0,0,0,0,0,
+  "Brisk walk, jog or run. Raising the slope makes a walk much harder without the pounding of running. Clip the safety cord on.",""),
+ ("c_bike","Exercise bike","cardio","Cardio, legs","cardio","gym_bike",10,20,0,0,0,0,0,
+  "Seat height so your knee is slightly bent at the bottom of the pedal stroke. Steady pedalling at a resistance that has you breathing hard.",""),
+ ("c_rower","Rowing machine","cardio","Cardio, legs, back","cardio","gym_rower",10,20,0,0,0,0,0,
+  "Push with the legs first, then lean back slightly, then pull the handle to your lower ribs. Return in the opposite order: arms, body, legs. Smooth, not jerky.",""),
+ ("c_xtrainer","Cross-trainer","cardio","Cardio, legs","cardio","gym_xtrainer",10,20,0,0,0,0,0,
+  "Stand tall, push and pull the handles as your legs stride. Easy on the joints. Raise the resistance rather than bouncing faster.",""),
+ ("c_stairs","Stair climber","cardio","Cardio, legs","cardio","gym_stairs",10,20,0,0,0,0,0,
+  "Step at a steady pace with your whole foot on each step. Rest your hands lightly on the rails: leaning your weight on them makes it much easier.",""),
+ ("c_walk","Brisk walk outdoors","cardio","Cardio, legs","cardio","",10,20,0,0,0,0,0,
+  "Walk fast enough that you are warm and breathing harder than normal. Hills count double.",""),
+ ("c_run","Run outdoors","cardio","Cardio, legs","cardio","",10,20,0,0,0,0,0,
+  "An easy pace you could keep up while talking. New to running: jog for a minute, walk for a minute, and repeat.",""),
+ ("c_cycle","Bike ride","cardio","Cardio, legs","cardio","bicycle",10,20,0,0,0,0,0,
+  "A steady ride at an effort that has you breathing hard. Log the minutes you were pedalling.",""),
+ ("c_march","High-knee march","cardio","Cardio, legs","cardio","",10,20,0,0,0,0,0,
+  "March on the spot, knees up to hip height, arms pumping. Quiet and easy on the joints. Speed it up into a jog on the spot to make it harder.",""),
+ ("c_jacks","Star jumps","cardio","Cardio, legs","cardio","",10,20,0,0,0,0,0,
+  "Jump your feet wide as your arms go overhead, then back together. Go for 40 seconds, rest for 20, and repeat. Too jumpy: step one foot out at a time instead.",""),
+ ("c_steps","Step-ups","cardio","Cardio, legs","cardio","",10,20,0,0,0,0,0,
+  "Use the bottom stair or a low, solid step. Up with one foot, up with the other, down, down. Swap the leading leg every minute.",""),
+ ("c_boxing","Shadow boxing","cardio","Cardio, shoulders","cardio","",10,20,0,0,0,0,0,
+  "Feet staggered, hands up by your chin. Throw straight punches and hooks at the air, snapping each hand back. Go for a minute, rest for 30 seconds, and repeat. Can be done seated.",""),
+ ("c_park_runner","Park cross-trainer","cardio","Cardio, legs","cardio","park_runner",10,20,0,0,0,0,0,
+  "Stride on the Free Runner, pushing and pulling the handles. There is no resistance to set, so go faster or take longer strides to work harder.",""),
+ ("c_park_armbike","Park arm bike","cardio","Cardio, shoulders","cardio","park_armbike",10,20,0,0,0,0,0,
+  "Turn the handles in smooth circles, changing direction every minute.",""),
+]
+
 # (key, label, whether an install from before the setup screens had it). A fresh install starts with nothing ticked.
 GEAR = [("rack","Bench press / squat rack",1), ("safeties","Rack has safety bars that would catch a failed rep",0),
         ("bench","Bench",1), ("pullup_bar","Pull-up bar",1),
@@ -194,7 +262,15 @@ GEAR = [("rack","Bench press / squat rack",1), ("safeties","Rack has safety bars
         ("pullup_park","Pull-up bar at the park",1), ("dips_park","Dip bars at the park",1),
         ("park_kb","Park kettlebell station (6 kg and 9 kg kettlebells on upright rails)",1),
         ("park_squat","Park squat machine (5 to 40 kg, raised platform)",1), ("park_knee","Park knee-raise station",1), ("park_situp","Park sit-up bench",1),
-        ("park_runner","Park Free Runner (cross-trainer)",1), ("park_armbike","Park arm bike",1), ("park_spinner","Park tai chi spinner",1), ("park_balance","Park hanging balance board",1)]
+        ("park_runner","Park Free Runner (cross-trainer)",1), ("park_armbike","Park arm bike",1), ("park_spinner","Park tai chi spinner",1), ("park_balance","Park hanging balance board",1),
+        ("bicycle","A bicycle",0)]
+
+# What a gym can have. Nothing is assumed: the first gym session asks what is there (kv gym_set marks that it has been answered).
+GYM = [("gym_rack","Squat rack or power rack"), ("gym_bench","Benches (flat and adjustable)"), ("gym_barbell","Barbells and plates"), ("gym_db","Dumbbell rack"),
+       ("gym_kb","Kettlebells"), ("gym_cables","Cable columns"), ("gym_pulldown","Lat pulldown"), ("gym_row","Seated cable row"), ("gym_chest_press","Chest press machine"),
+       ("gym_pec_deck","Pec deck"), ("gym_shoulder_press","Shoulder press machine"), ("gym_leg_press","Leg press"), ("gym_leg_ext","Leg extension"), ("gym_leg_curl","Leg curl"),
+       ("gym_hip","Hip abduction machine"), ("gym_back_ext","Back extension bench"), ("gym_pullup","Pull-up bar"), ("gym_dips","Dip bars"),
+       ("gym_treadmill","Treadmill"), ("gym_bike","Exercise bike"), ("gym_rower","Rowing machine"), ("gym_xtrainer","Cross-trainer"), ("gym_stairs","Stair climber")]
 
 
 # Grip, hand width and elbow position, where it matters. These replace the shorter text above.
@@ -225,7 +301,7 @@ CUES = {
  "kb_carry": "Hold a dumbbell in each hand by your sides, palms facing in. Stand tall without leaning and walk slowly, or march on the spot if space is tight. Count the seconds as reps. With a kettlebell, carry it in one hand and swap hands halfway.",
 }
 # per_side: 1 = sides alternate inside a set (reps are counted each side); 2 = all of one side, then the other, logged as separate left and right rows.
-ONE_SIDE_THEN_OTHER = {"single_leg_rdl", "db_row", "kb_row", "kb_press", "split_squat", "reverse_lunge", "side_plank", "pk_press", "pk_row", "pk_lunge"}
+ONE_SIDE_THEN_OTHER = {"single_leg_rdl", "db_row", "kb_row", "kb_press", "split_squat", "reverse_lunge", "side_plank", "pk_press", "pk_row", "pk_lunge", "cable_lateral"}
 E = [e[:12] + (2 if e[0] in ONE_SIDE_THEN_OTHER else 1 if e[12] else 0, CUES.get(e[0], e[13])) + e[14:] for e in E]
 
 # Where the bench's backrest goes for each exercise that lies or sits on it: degrees up from flat.
@@ -246,6 +322,9 @@ def run():
             x("INSERT INTO gear VALUES(?,?,?)", (k, label, 0 if fresh else have))
         else:
             x("UPDATE gear SET label=? WHERE key=?", (label, k))
+    for k, label in GYM:
+        if not one("SELECT key FROM gear WHERE key=?", (k,)):
+            x("INSERT INTO gear VALUES(?,?,0)", (k, label))
     if not fresh:   # an older install said "pull-up bar" and meant the one at the park
         for bar, park, home in (("pullup_bar", "pullup_park", "pullup_home"), ("dip_bars", "dips_park", "dips_home")):
             have = one("SELECT have FROM gear WHERE key=?", (bar,))["have"]

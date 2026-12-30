@@ -624,6 +624,49 @@ P.update({
 })
 
 
+# Gym machines and cables. The machine itself is not drawn: the figure shows the position and the path, as for every other move.
+RECLINE = dict(torso=135, bench="back", uarm=270, farm=300)
+_HI = (("hand", 6, "head", -20), "hand")   # a cable from a high pulley to the hands
+P.update({
+ "leg_press": [("Feet on the plate, back flat on the pad", S(**RECLINE, thigh=40, shin=40, foot=130)), ("Lower until your knees are at 90 degrees", S(**RECLINE, thigh=80, shin=345, foot=130))],
+ "leg_ext": [("Sit back, roller above your ankles", S(**SEAT, uarm=270, farm=300)), ("Straighten your legs, pause", S(torso=98, thigh=0, shin=0, bench="back", uarm=270, farm=300))],
+ "leg_curl": [("Curl your heels under the seat, pause", S(torso=98, thigh=0, shin=240, bench="back", uarm=270, farm=300)), ("Let your legs straighten slowly", S(torso=98, thigh=0, shin=0, bench="back", uarm=270, farm=300))],
+ "hip_abduction": [("Pads outside your knees", dict(view="front", db=False, arms=14, stance=6)), ("Push your knees apart, pause", dict(view="front", db=False, arms=14, stance=28))],
+ "chest_press_m": [("Handles beside your chest", S(**SEAT, uarm=205, farm=15)), ("Press forward, arms nearly straight", S(**SEAT, uarm=350, farm=5))],
+ "pec_deck": [("Arms open, slight elbow bend", dict(view="front", db=False, arms=88, bend=-20)), ("Bring the handles together", dict(view="front", db=False, arms=45, bend=-75))],
+ "cable_fly": [("Arms wide, slight elbow bend", dict(view="front", arms=82, bend=-15)), ("Hands together in front of your chest", dict(view="front", arms=40, bend=-70))],
+ "shoulder_press_m": [("Handles at ear height", S(**SEAT, uarm=300, farm=90)), ("Press overhead", S(**SEAT, uarm=90, farm=90))],
+ "lat_pulldown": [("Arms straight up, lean back slightly", S(torso=100, thigh=0, shin=270, uarm=75, farm=75, bench="seat", rig="high", band=_HI)),
+                  ("Pull the bar to your upper chest", S(torso=105, thigh=0, shin=270, uarm=285, farm=75, bench="seat", rig="high", band=_HI))],
+ "cable_row": [("Sit tall, arms straight", S(torso=92, thigh=10, shin=335, foot=90, uarm=355, farm=355, rig="anchor", band=("hand", ("hand", 4, 0)))),
+               ("Pull to your lower ribs", S(torso=92, thigh=10, shin=335, foot=90, uarm=215, farm=355, rig="anchor", band=("hand", ("hand", 4, 0))))],
+ "tri_pushdown": [("Elbows pinned, hands at chest", S(**STAND, uarm=270, farm=62, rig="high", band=_HI)), ("Push down until your arms are straight", S(**STAND, uarm=270, farm=275, rig="high", band=_HI))],
+ "cable_curl": [("Arms straight, palms up", S(**STAND, uarm=262, farm=285, band=("hand", ("ankle", 14, 5)))), ("Curl up, elbows still", S(**STAND, uarm=268, farm=80, band=("hand", ("ankle", 14, 5))))],
+ "face_pull": [("Arms straight, rope at head height", S(**STAND, uarm=12, farm=12, rig="anchor", band=("hand", ("hand", 4, 0)))), ("Pull to your eyes, elbows high", S(**STAND, uarm=175, farm=15, rig="anchor", band=("hand", ("hand", 4, 0))))],
+ "cable_lateral": [("Arm by your side", dict(view="front", arms_l=8, arms_r=8)), ("Raise to shoulder height", dict(view="front", arms_l=8, arms_r=88))],
+ "cable_crunch": [("Kneel, rope beside your head", S(torso=80, thigh=270, shin=180, foot=None, uarm=75, farm=200, rig="high", band=_HI)),
+                  ("Curl your ribs to your hips", S(torso=35, thigh=270, shin=180, foot=None, uarm=30, farm=160, arch=4, rig="high", band=_HI))],
+ "back_ext": [("Hips on the pad, bend forward", S(torso=320, thigh=215, shin=215, foot=300, uarm=250, farm=120)), ("Rise to a straight line, no further", S(torso=35, thigh=215, shin=215, foot=300, uarm=320, farm=190))],
+})
+
+# Cardio: one looping picture each.
+_STRIDE = [("", S(torso=85, thigh=300, shin=255, foot=330, thigh2=240, shin2=215, foot2=270, uarm=225, farm=300, uarm2=310, farm2=20, cycle=1)),
+           ("", S(torso=85, thigh=240, shin=215, foot=270, thigh2=300, shin2=255, foot2=330, uarm=310, farm=20, uarm2=225, farm2=300))]
+_named = lambda poses, a, b=None: [(a, poses[0][1]), (b or a, poses[-1][1])]
+P.update({
+ "c_treadmill": _named(_STRIDE, "Walk, jog or run"), "c_walk": _named(_STRIDE, "Brisk enough to breathe harder"), "c_run": _named(_STRIDE, "Easy pace: you can still talk"),
+ "c_xtrainer": _named(_STRIDE, "Stride, pushing and pulling the handles"), "c_park_runner": _named(_STRIDE, "Stride, pushing and pulling the handles"),
+ "c_stairs": [("Whole foot on each step", S(torso=85, thigh=350, shin=265, thigh2=275, shin2=268, uarm=300, farm=10, cycle=1)), ("Whole foot on each step", S(torso=85, thigh=275, shin=268, thigh2=350, shin2=265, uarm=300, farm=10))],
+ "c_steps": [("Up, up", S(torso=85, thigh=350, shin=265, thigh2=275, shin2=268, uarm=250, farm=300)), ("Down, down", S(**STAND, uarm=262, farm=282))],
+ "c_march": _named(P["w_march"], "Knees up to hip height, arms pumping"),
+ "c_jacks": _named(P["w_starjump"], "Feet together, arms down", "Jump feet wide, arms overhead"),
+ "c_bike": [("Steady pedalling", S(torso=70, thigh=350, shin=255, thigh2=315, shin2=265, uarm=330, farm=350, bench="seat", cycle=1)), ("Steady pedalling", S(torso=70, thigh=315, shin=265, thigh2=350, shin2=255, uarm=330, farm=350, bench="seat"))],
+ "c_cycle": [("Steady pedalling", S(torso=60, thigh=350, shin=255, thigh2=315, shin2=265, uarm=320, farm=340, bench="seat", cycle=1)), ("Steady pedalling", S(torso=60, thigh=315, shin=265, thigh2=350, shin2=255, uarm=320, farm=340, bench="seat"))],
+ "c_rower": [("Knees bent, arms straight", S(torso=75, thigh=50, shin=300, foot=60, uarm=345, farm=345)), ("Legs, then lean back, then pull", S(torso=105, thigh=8, shin=350, foot=60, uarm=215, farm=350))],
+ "c_boxing": [("Hands up by your chin", S(torso=88, thigh=285, shin=262, thigh2=255, shin2=262, uarm=285, farm=75, uarm2=280, farm2=80)), ("Punch straight, snap it back", S(torso=84, thigh=285, shin=262, thigh2=255, shin2=262, uarm=0, farm=0, uarm2=280, farm2=80))],
+ "c_park_armbike": [("Turn the handles in smooth circles", S(**STAND, uarm=330, farm=20, uarm2=300, farm2=340, cycle=1)), ("Turn the handles in smooth circles", S(**STAND, uarm=300, farm=340, uarm2=330, farm2=20))],
+})
+
 # Dumbbells that are seen side-on rather than end-on: held with the palm facing in (across the forearm), or by one end (in line with it).
 for _k, _m in dict(hammer_curl="perp", db_row="perp", chest_row="perp", kb_carry="perp", db_kickback="perp", incline_y_raise="perp", split_squat="perp", reverse_lunge="perp",
                    goblet_squat="along", oh_tri_ext="along", seated_oh_tri_ext="along", db_pullover="along").items():

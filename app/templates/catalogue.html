@@ -12,37 +12,55 @@
   </div>
 </section>
 <section class="card">
+  <h2>By place</h2>
+  <div class="exgrid pick">
+    {% for k, n, c, mine in place_chips %}<a class="tile icoed {{ 'ok' if mine else 'no' }}" href="/exercises?part=all&amp;where={{ k }}#list"><span class="kit-ico">{{ icons[k]|safe }}</span><b>{{ n }}</b><span class="muted small">{{ c }} exercise{{ '' if c == 1 else 's' }}</span>{% if not mine %}<span class="state small">Not one of your places</span>{% endif %}</a>{% endfor %}
+  </div>
+  <p class="muted small">Everything that can be done at each place, whether or not you have the kit for it yet. Your places are set in your <a href="/profile">profile</a>.</p>
+</section>
+<section class="card">
   <h2>By kit</h2>
   <div class="exgrid pick">
-    {% for k in kit_chips %}<a class="tile {{ 'ok' if k.own else 'no' }}" href="/exercises?kit={{ k.key }}#list"><b>{{ k.name }}</b><span class="muted small">{{ k.count }} exercise{{ '' if k.count == 1 else 's' }}</span>{% if not k.own %}<span class="state small">Not owned</span>{% endif %}</a>{% endfor %}
+    {% for k in kit_chips %}<a class="tile icoed {{ 'ok' if k.own else 'no' }}" href="/exercises?kit={{ k.key }}#list"><span class="kit-ico" data-ico="{{ k.icon }}"></span><b>{{ k.name }}</b><span class="muted small">{{ k.count }} exercise{{ '' if k.count == 1 else 's' }}</span>{% if not k.own %}<span class="state small">Not owned</span>{% endif %}</a>{% endfor %}
   </div>
+</section>
+<section class="card">
+  <h2>Gym machines</h2>
+  <div class="exgrid pick">
+    {% for k in gym_chips %}<a class="tile icoed {{ 'ok' if k.own else 'no' }}" href="/exercises?kit={{ k.key }}#list"><span class="kit-ico" data-ico="{{ k.icon }}"></span><b>{{ k.name }}</b><span class="muted small">{{ k.count }} exercise{{ '' if k.count == 1 else 's' }}</span>{% if not k.own %}<span class="state small">Not at your gym</span>{% endif %}</a>{% endfor %}
+  </div>
+  <p class="muted small">Racks, benches, barbells, dumbbells and kettlebells at a gym use the same exercises as the home ones above.</p>
 </section>
 {% endif %}
 {% if title %}
 <div class="exhead" id="list"><h2>{{ title }} <small class="muted">{{ count }}</small></h2>
 <div class="seg" role="group" aria-label="Layout"><button type="button" data-exview="grid">Grid</button><button type="button" data-exview="list">List</button></div></div>
+<div class="chips placetabs" role="group" aria-label="Place"><a class="chip{{ ' on' if not where }}" href="{{ base }}#list">Anywhere</a>{% for k, n in place_names.items() %}<a class="chip{{ ' on' if where == k }}" href="{{ base }}&amp;where={{ k }}#list">{{ n }}</a>{% endfor %}</div>
 <p class="muted small">Tap an exercise to open it. <span class="key"><i class="k plan"></i> in your plan</span> <span class="key"><i class="k ok"></i> you can do it</span> <span class="key"><i class="k no"></i> not available</span></p>
+{% if not sections %}<p class="muted">Nothing here for that place.</p>{% endif %}
 {% for heading, list in sections %}
 <section class="card">
   <h2>{{ heading }} <small class="muted">{{ list|length }}</small></h2>
   <div class="exgrid">
   {% for e in list %}
-  {% set state = 'no' if e.missing or e.spine or e.cant or e.off else 'plan' if e.planned else 'ok' %}
-  <details class="tile {{ state }}">
+  <details class="tile {{ 'plan' if e.state == 'plan' else 'ok' if e.state == 'ok' else 'no' }}">
     <summary><b>{{ e.ex.name }}</b><span class="muted small">{{ e.ex.muscles.split(',')[0] }} · {{ e.ex.lo }}-{{ e.ex.hi }} {{ e.unit }}</span>
-      <span class="state small">{{ 'Needs kit' if e.missing else 'Area off' if e.off else 'Back care' if e.spine else "Can't do" if e.cant else 'In your plan' if e.planned else 'Available' }}</span></summary>
-    <p class="small muted">{{ e.ex.muscles }} · {{ e.kit }}{% if bench(e.ex) %} · bench {{ bench(e.ex) }}{% endif %}</p>
-    {% if e.missing %}<p class="advice hold small">You would need: {{ e.missing|join(', ') }}. Tick it on the Kit page once you have it.</p>
-    {% elif e.off %}<p class="advice hold small">Left out because you switched this body area off in your profile.</p>
-    {% elif e.spine %}<p class="advice hold small">Left out of your plan because back care is switched on in your profile.</p>
-    {% elif e.cant %}<p class="advice hold small">You said you can't do this one, so it is never put in your sessions.</p>
-    {% elif e.planned %}<p class="small good">In your plan: {{ e.planned|join(', ') }}{% if e.last %} · last done {{ e.last }}{% endif %}</p>
-    {% else %}<p class="small">Not in your plan at the moment{% if e.last %} · last done {{ e.last }}{% endif %}.</p>{% endif %}
+      <span class="state small">{{ {'off': 'Cardio off' if e.main == 'cardio' else 'Area off', 'spine': 'Back care', 'cant': "Can't do", 'kit': 'Gym only' if e.no_access else 'Not at your gym' if e.gym else 'Needs kit', 'plan': 'In your plan', 'ok': 'Available' if e.home else 'At the gym'}[e.state] }}</span></summary>
+    <p class="small muted">{{ e.ex.muscles }} · {{ e.kit }}{% if bench(e.ex) %} · bench {{ bench(e.ex) if not e.gym else bench(e.ex, {}) }}{% endif %}</p>
+    <p class="small muted">Can be done: {% for w in e.where %}{{ {'home': 'at home', 'park': 'at the park', 'gym': 'at a gym'}[w] }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+    {% if e.state == 'off' %}<p class="advice hold small">{% if e.main == 'cardio' %}Cardio is off in your profile. Set it to Low, Regular or High there to have it added to your workouts.{% else %}Left out because you switched this body area off in your profile.{% endif %}</p>
+    {% elif e.state == 'spine' %}<p class="advice hold small">Left out of your plan because back care is switched on in your profile.</p>
+    {% elif e.state == 'cant' %}<p class="advice hold small">You said you can't do this one, so it is never put in your sessions.</p>
+    {% elif e.state == 'kit' and e.no_access %}<p class="advice hold small">This needs a gym{% if e.missing %}: {{ e.missing|join(', ') }}{% endif %}. If you have access to one, tick "A gym" under "Where you can train" in your <a href="/profile">profile</a>.</p>
+    {% elif e.state == 'kit' and e.gym %}<p class="advice hold small">Your gym would need: {{ e.missing|join(', ') or 'this kit' }}. Tick it under "At the gym" on the <a href="/equipment">Kit page</a> if it is there.</p>
+    {% elif e.state == 'kit' %}<p class="advice hold small">{% if e.missing %}You would need: {{ e.missing|join(', ') }}. Tick it on the Kit page once you have it.{% else %}None of your places has what this needs. Your places are set in your <a href="/profile">profile</a>.{% endif %}</p>
+    {% elif e.state == 'plan' %}<p class="small good">In your plan: {{ e.planned|join(', ') }}{% if e.last %} · last done {{ e.last }}{% endif %}</p>
+    {% else %}<p class="small">You can do this {{ e.can_text }}. Not in your plan at the moment{% if e.last %} · last done {{ e.last }}{% endif %}.</p>{% endif %}
     {{ visual(e.ex.slug)|safe }}
     <p class="small">{{ e.ex.cues }}</p>
     {% if e.versions %}<p class="small muted">Easier to harder: {{ e.versions|join(' → ') }}.</p>{% endif %}
-    {% if not e.missing and not e.spine and not e.off %}<div class="row2">
-      {% if not e.cant and not e.planned %}<form method="post" action="/plan/use/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">Put in my next session</button></form>{% endif %}
+    {% if e.state in ('ok', 'plan', 'cant') %}<div class="row2">
+      {% if e.state == 'ok' and e.home %}<form method="post" action="/plan/use/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">Put in my next session</button></form>{% endif %}
       <form method="post" action="/cant/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">{{ 'I can do this now' if e.cant else "I can't do this" }}</button></form>
     </div>{% endif %}
   </details>
@@ -54,7 +72,9 @@
 <p class="muted small">Pick a body area or a piece of kit to see what you can do with it.</p>
 {% endif %}
 {% endblock %}
-{% block js %}<script>
+{% block js %}<script src="{{ asset('kit.js') }}"></script><script>
+document.querySelectorAll('[data-ico]').forEach(function (el) { el.innerHTML = (window.KIT_ICONS || {})[el.dataset.ico] || ''; });
+
 (function () {   // grid or list, remembered on this device
   var KEY = 'spotter:exview', v = 'grid';
   try { v = localStorage.getItem(KEY) === 'list' ? 'list' : 'grid'; } catch (e) {}

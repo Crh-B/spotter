@@ -54,6 +54,9 @@
       <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
     <label>Outside training, your days are
       <select name="activity">{% for k, v in activity.items() %}<option value="{{ k }}">{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Where can you train?</legend>
+    <div class="chips">{% for k, n in [('home', 'At home'), ('park', 'A park or outdoor gym'), ('gym', 'A gym')] %}<label class="chip"><input type="checkbox" name="place_{{ k }}" {{ 'checked' if k == 'home' }}> {{ n }}</label>{% endfor %}</div>
+    <p class="muted small">Tick every place you have access to. A gym's kit is asked about before your first session there.</p></fieldset>
     <label class="check"><input type="checkbox" name="spine_care">
       <span>Go easy on my back<br><small class="muted">Swaps heavy barbell lifts that load the spine for dumbbell and bodyweight versions.</small></span></label>
   </section>

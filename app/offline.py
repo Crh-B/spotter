@@ -52,16 +52,18 @@ def pack():
         wk = eng.week(u)
         nxt = eng.next_day(u["id"])
         days = []
-        for d in eng.plan(u["id"]):
+        for d in eng.plan(u["id"], "all"):
             names = [i["name"] for i in d["items"]]
-            days.append(dict(id=d["day"]["id"], idx=d["day"]["idx"], name=d["day"]["name"], bonus=d["day"]["bonus"],
+            if not names:
+                continue
+            days.append(dict(id=d["day"]["id"], idx=d["day"]["idx"], name=d["day"]["name"], bonus=d["day"]["bonus"], place=d["day"]["place"] or "home",
                              sig=[(i["id"], i["sets"]) for i in d["items"]], summary=", ".join(names[:3]) + (" + %d more" % (len(names) - 3) if len(names) > 3 else "")))
         t = eng.today(u)
         last = one("SELECT MAX(finished) f FROM workouts WHERE user_id=? AND finished IS NOT NULL", (u["id"],))["f"]
         people.append(dict(id=u["id"], name=u["name"], xp=u["xp"], level=eng.level(u["xp"]), stage=eng.STAGES[u["stage"]]["name"],
                            week=dict(active=wk["active"], start=str(wk["start"]) if wk["start"] else None, end=str(wk["end"]) if wk["end"] else None,
                                      done=wk["done"], target=wk["target"], streak=wk["streak"], no=wk["no"], paused=str(wk["paused"]) if wk["paused"] else None),
-                           levels=ladders.levels(u["id"]), next_idx=nxt["idx"] if nxt else 0, first_idx=eng.cycles(u["id"])[0], cycles=eng.cycles(u["id"])[1], sessions=eng.session_no(u["id"]) - 1, days=days, last=last[:10] if last else None,
+                           levels=ladders.levels(u["id"]), next_idx=nxt["idx"] if nxt else 0, first_idx=eng.cycles(u["id"])[0], cycles=eng.cycles(u["id"])[1], sessions=eng.session_no(u["id"]) - 1, days=days, place=eng.last_place(u["id"]), places=[k for k, _, ready in eng.places(u) if ready], gym_ready=eng.gym_set(), last=last[:10] if last else None,
                            water=dict(base=u["water_goal_ml"] or (2000 if u["sex"] == "m" else 1600), date=t["date"], ml=t["water_ml"]),
                            body=body_series(u["id"]), lifts=lift_series(u["id"], 30)))
     body = dict(people=people, urls=["/offline/day/%d" % d["id"] for p in people for d in p["days"]], media=media.urls())
@@ -86,10 +88,10 @@ def apply(data):
         items = [i for i in (w.get("items") or []) if isinstance(i, dict) and str(i.get("eid", "")).isdigit()]
         skips = eng.clean_skips(w.get("skipped"), {int(i["eid"]) for i in items})
         gone = {s["eid"] for s in skips}
-        wid = x("INSERT INTO workouts(user_id,day_idx,day_name,bonus,stage,plan,started,warm,cool,cid,skipped) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        wid = x("INSERT INTO workouts(user_id,day_idx,day_name,bonus,stage,plan,started,warm,cool,cid,skipped,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                 (u["id"], int(w.get("day_idx") or 0), str(w.get("day_name") or "Session")[:80], int(w.get("bonus") or 0) if str(w.get("bonus") or 0) in ("0", "1", "2") else 0, u["stage"],
                  json.dumps([i for i in items if int(i["eid"]) not in gone] if skips else (w.get("items") or [])), str(w.get("started") or fin)[:19], 1 if w.get("warm") else 0, 1 if w.get("cool") else 0, cid,
-                 json.dumps(skips) if skips else None))
+                 json.dumps(skips) if skips else None, w.get("place") if w.get("place") in eng.PLACES else "park" if str(w.get("bonus")) == "1" else "home"))
         for s in sets:
             rir = s.get("rir")
             x("INSERT OR REPLACE INTO sets(workout_id,exercise_id,set_no,weight,reps,rir,lvl) VALUES(?,?,?,?,?,?,?)",

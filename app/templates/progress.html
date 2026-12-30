@@ -21,11 +21,11 @@
 {% for d in ['M','T','W','T','F','S','S'] %}<span class="dow">{{ d }}</span>{% endfor %}
 {% for wk in cal.weeks %}{% for d in wk %}
 {% if not d %}<span class="day none"></span>
-{% elif d.sessions %}<a class="day has {{ 'today' if d.today }}" href="/workout/{{ d.sessions[0].id }}" title="{{ d.sessions|map(attribute='day_name')|join(', ') }}"><span class="num">{{ d.n }}</span><span class="marks">{% for s in d.sessions %}<i class="{{ 'park' if s.bonus == 1 else 'bonus' if 'Bonus day' in s.day_name else '' }}"></i>{% endfor %}</span></a>
+{% elif d.sessions %}<a class="day has {{ 'today' if d.today }}" href="/workout/{{ d.sessions[0].id }}" title="{{ d.sessions|map(attribute='day_name')|join(', ') }}"><span class="num">{{ d.n }}</span><span class="marks">{% for s in d.sessions %}<i class="{{ 'park' if s.bonus == 1 or s.place in ('park', 'gym') else 'bonus' if 'Bonus day' in s.day_name else '' }}"></i>{% endfor %}</span></a>
 {% else %}<span class="day {{ 'today' if d.today }}"><span class="num">{{ d.n }}</span></span>{% endif %}
 {% endfor %}{% endfor %}
 </div>
-<p class="callegend muted small"><span><i></i> session</span><span><i class="bonus"></i> bonus day</span><span><i class="park"></i> park session</span></p>
+<p class="callegend muted small"><span><i></i> session</span><span><i class="bonus"></i> bonus day</span><span><i class="park"></i> at the park or gym</span></p>
 <p class="muted small">Tap a marked day to open that session.</p>
 {% if cal.rows %}<details class="item"><summary><span>Sessions in {{ cal.title }}</span><span class="muted small">{{ cal.rows|length }}</span></summary>
 {% for w in cal.rows|reverse %}<a class="line" href="/workout/{{ w.id }}"><span>{{ w.finished[8:10] }} · {{ w.day_name }}</span><span class="muted">+{{ w.xp }} XP</span></a>{% endfor %}</details>
