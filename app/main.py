@@ -1037,6 +1037,7 @@ async def profile_save(request: Request):
     stage = max(1, min(3, int(num(f.get("stage")) or u["stage"])))
     litres = num(f.get("water_l"))
     x("UPDATE users SET activity=? WHERE id=?", (f.get("activity") if f.get("activity") in fuel.ACTIVITY else None, u["id"]))
+    x("UPDATE users SET legs=? WHERE id=?", ("light" if f.get("legs") == "light" else None, u["id"]))
     x("UPDATE users SET name=?, sex=?, birth_year=?, height_cm=?, goal=?, focus=?, spine_care=?, stage=?, water_goal_ml=? WHERE id=?",
       (str(f.get("name") or u["name"]).strip(), f.get("sex", "m"), num(f.get("birth_year")), num(f.get("height_cm")), f.get("goal", "recomp"),
        ",".join(f.getlist("focus")), 1 if f.get("spine_care") else 0, stage, int(litres * 1000) if litres and 0.5 <= litres <= 6 else None, u["id"]))
@@ -1044,6 +1045,6 @@ async def profile_save(request: Request):
         if num(f.get("lvl_" + slug)) is not None:
             ladders.set_level(u["id"], slug, int(num(f.get("lvl_" + slug))))
     n = me(request)
-    if (n["stage"], n["focus"], n["spine_care"]) != (u["stage"], u["focus"], u["spine_care"]):   # only these change what the plan should contain
+    if (n["stage"], n["focus"], n["spine_care"], n["legs"]) != (u["stage"], u["focus"], u["spine_care"], u["legs"]):   # only these change what the plan should contain
         eng.build_plan(u["id"])
     return go("/profile?saved=1")

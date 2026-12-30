@@ -25,7 +25,9 @@ FOCUS = {"chest": ["incline_db_fly", "db_fly", "incline_db_press", "pushup"],
          "arms": ["ez_curl", "skullcrusher", "incline_db_curl", "oh_tri_ext", "hammer_curl", "db_curl"],
          "shoulders": ["lateral_raise", "incline_y_raise", "rear_delt_raise", "db_shoulder_press"],
          "core": ["leg_raise", "side_plank", "dead_bug", "bird_dog", "plank"],
-         "back": ["db_pullover", "chest_row", "db_row"], "legs": ["split_squat", "calf_raise", "glute_bridge"]}
+         # every workout already has a row as one of its big lifts, so the back extras start with what rows leave out: the lower back
+         "back": ["superman", "db_pullover", "good_morning", "chest_row", "db_row"], "legs": ["split_squat", "calf_raise", "glute_bridge"]}
+LEG_SLOTS = ("squat", "lunge")   # dropped by "light leg work": the hip-hinge lift stays, as it is also the main lower-back and hamstring lift
 MAX_LEVEL = 50
 LEVEL_STEP = 50   # level 50 needs 61,250 XP: two to three years at two sessions a week, sooner at the later stages
 TITLES = [(1, "Rookie"), (5, "Regular"), (10, "Grafter"), (15, "Lifter"), (20, "Machine"), (30, "Iron"), (40, "Titan"), (50, "Legend")]   # the level each title starts at
@@ -399,18 +401,21 @@ def build_plan(uid):
         x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
     x("DELETE FROM plan_days WHERE user_id=? AND bonus<>2", (uid,))
     focus = [f for f in u["focus"].split(",") if f in FOCUS]
+    focus.sort(key=lambda f: f == "core")   # core already has its own exercise in every workout, so it is last in line for the extras
     ptr = {f: 0 for f in focus}
     turn = 0
+    light = u["legs"] == "light" and bool(focus)
     for idx, (name, slots, core) in enumerate(DAYS[:st["days"]]):
         day = x("INSERT INTO plan_days(user_id,idx,name) VALUES(?,?,?)", (uid, idx, name))
         picked = []
-        for s in slots:
+        extra = len([s for s in slots if s in LEG_SLOTS]) if light else 0   # light leg work: that slot goes to a focus area instead
+        for s in [s for s in slots if not (light and s in LEG_SLOTS)]:
             c = next((sl for sl in CHAIN[s] if sl in ok and sl not in picked), None)
             if c:
                 picked.append(c)
         main = len(picked)
         tries = 0
-        while focus and len(picked) < main + st["acc"] and tries < 30:
+        while focus and len(picked) < main + st["acc"] + extra and tries < 30:
             f = focus[turn % len(focus)]
             turn += 1
             tries += 1

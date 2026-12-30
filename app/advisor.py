@@ -12,6 +12,8 @@ MUSCLES = [("chest", "Chest", ("chest",)), ("back", "Upper back and lats", ("lat
            ("quads", "Quads (front of thigh)", ("quads",)), ("hamstrings", "Hamstrings (back of thigh)", ("hamstrings",)), ("glutes", "Glutes", ("glutes",)),
            ("calves", "Calves", ("calves",)), ("abs", "Abs and core", ("abs", "core", "obliques"))]
 NAME = {k: n for k, n, _ in MUSCLES}
+AREA_OF = {"chest": "chest", "back": "back", "lower_back": "back", "rear_delts": "shoulders", "shoulders": "shoulders", "biceps": "arms", "triceps": "arms",
+           "forearms": "arms", "quads": "legs", "hamstrings": "legs", "glutes": "legs", "calves": "legs", "abs": "core"}   # which focus area each muscle belongs to
 LIGHT, GOOD = 3, 6   # weekly sets: under 3 is light, 6 or more is solidly covered
 
 # Kit that could be added: what it is, the floor it takes (square metres in use, 0 = none to speak of), and what to know.
@@ -84,6 +86,8 @@ def report(u):
 
     gear, kinds = eng.have_gear(), eng.bar_kinds()
     per_day = round(sum(len(d["items"]) for d in main_days) / max(1, len(main_days)))
+    from . import variety
+    st, focus_list, left = eng.STAGES[u["stage"]], [f for f in (u["focus"] or "").split(",") if f], variety.block(u)["left"]
     focus = eng.listing([f for f in (u["focus"] or "").split(",") if f])
     sp = space()
     area = sp["w"] * sp["l"] if sp["w"] and sp["l"] else None
@@ -110,9 +114,24 @@ def report(u):
         g["park"] = [e["name"] for e in park.get(g["key"], [])]
         g["cannot"] = [e["name"] for e in cannot.get(g["key"], [])]
         g["indirect"] = INDIRECT.get(g["key"], "")
-        # why it is thin: the plan is short on purpose and built round the big lifts plus the areas this person chose
-        g["why"] = ("Your %s plan has about %d exercises in each workout: three big lifts, one for the core, and extras for the areas you chose to focus on (%s). %s"
-                    % (eng.STAGES[u["stage"]]["name"], per_day, focus or "none chosen", "Nothing was left over for this one." if g["level"] == "none" else "This one only got a little."))
+        # three short answers: why it is not in the plan, when it would be, and how to get it in now
+        part = AREA_OF[g["key"]]
+        chosen = part in focus_list
+        slots, nf = st["acc"] * st["days"], len(focus_list)
+        nxt = eng.STAGES.get(u["stage"] + 1)
+        if chosen:
+            g["why"] = "%s is one of your focus areas, but you have %d focus area%s sharing %d extra slot%s a week, and %s." % (
+                part.capitalize(), nf, "" if nf == 1 else "s", slots, "" if slots == 1 else "s",
+                "none went to this part of it" if g["level"] == "none" else "this part only got a little")
+            g["when"] = "It can rotate in when your next block starts%s." % (", in %d day%s" % (left, "" if left == 1 else "s") if left else "")
+        else:
+            g["why"] = "Each workout is %d big lifts, 1 core move and %d extra%s. Extras only go to your focus areas%s, and %s is not one of them." % (
+                3 if u["legs"] != "light" else 2, st["acc"], "" if st["acc"] == 1 else "s", " (%s)" % focus if focus else "", part)
+            g["when"] = "Never on its own. It only comes in if you add %s as a focus area or add an exercise yourself." % part
+        if nxt and chosen:
+            g["when"] += " Moving up to the %s stage also adds a workout a week, so more extras fit." % nxt["name"]
+        g["how"] = ("Press Add to plan on one of these." if g.get("now") else "") + (
+            "" if chosen else " Or tick %s under focus areas in your profile%s." % (part.capitalize(), ", and untick one you care less about" if nf >= slots else ""))
         if not g["now"]:
             g["blocked"] = ("Nothing more can be done for this at home with the kit you have." + (" See the kit suggestions below." if later.get(g["key"]) else "")) if not g["cannot"] \
                 else "The remaining exercises for this are ones you said you can't do."

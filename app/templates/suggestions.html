@@ -21,10 +21,15 @@
   {% for g in r.gaps %}
   <details class="item" id="gap-{{ g.key }}" {{ 'open' if loop.index <= 2 }}>
     <summary><span>{{ g.name }}</span><span class="tag {{ g.level }}">{{ 'Not trained' if g.level == 'none' else 'Light' }}</span></summary>
-    <p class="small"><b>Why:</b> {{ g.why }}{% if g.by %} It is only touched by {{ g.by|join(', ') }}.{% endif %}{% if g.indirect %} {{ g.indirect }}{% endif %}</p>
-    {% if g.now %}<p class="small"><b>You can train it now with the kit you have.</b> Add one to your plan:</p>
+    <dl class="why small">
+      <dt>Why not now</dt><dd>{{ g.why }}</dd>
+      <dt>When it would be</dt><dd>{{ g.when }}</dd>
+      {% if g.how.strip() %}<dt>To do it now</dt><dd>{{ g.how }}</dd>{% endif %}
+      {% if g.by or g.indirect %}<dt>Meanwhile</dt><dd>{% if g.by %}It gets a little from {{ g.by|join(', ') }}.{% elif g.indirect %}{{ g.indirect }}{% endif %}</dd>{% endif %}
+    </dl>
+    {% if g.now %}
     {% for e in g.now %}<form method="post" action="/plan/add/{{ e.slug }}" class="freshrow"><span>{{ e.name }}{% if e.roomy %} <small class="muted">needs {{ e.roomy }}</small>{% endif %}</span><button class="btn ghost sm">Add to plan</button></form>{% endfor %}
-    <p class="muted small">Adding one makes that workout a few minutes longer. It goes into whichever workout has the least in it, and Remove on the Plan page takes it out again.</p>
+    <p class="muted small">Adding one makes that workout a few minutes longer. Remove on the Plan page takes it out again.</p>
     {% else %}<p class="small"><b>{{ g.blocked }}</b></p>{% endif %}
     {% if g.park %}<p class="small"><b>At the park:</b> {{ g.park|join(', ') }}.</p>{% endif %}
     {% if g.cannot %}<p class="small muted">Left out because you said you can't do them: {{ g.cannot|join(', ') }}.</p>{% endif %}
