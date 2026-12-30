@@ -1,39 +1,73 @@
 # Spotter
 
-A home-workout trainer you run on your own server. It builds a plan from the kit you have, shows how to do each exercise, tracks progress for everyone in the house, and works on a phone with the server switched off.
+A home-workout trainer you run yourself. It builds a plan from the kit you have, shows how to do each exercise, and tracks progress for everyone in the house.
 
-One Docker container, one SQLite file, no accounts and no cloud.
+One Docker container, one database file, no accounts and no cloud.
 
-## Start it
+There are two ways to run it. Pick one.
 
-You need Docker with the compose plugin.
+| | On your laptop or desktop | On a home server |
+|---|---|---|
+| Good for | Trying it out, or using it at the computer | Using it from phones around the house, any time |
+| Reachable when | The computer is on, awake and Docker is running | Always, as long as the server is on |
+| Phone offline mode and reminders | Possible but fiddly, see the last section | Yes |
+
+## Option A: on your laptop or desktop
+
+1. Install **Docker Desktop** from docker.com and start it. Wait until it says it is running.
+2. Get the code. On this repository's page press **Code → Download ZIP**, then unzip it somewhere you will keep it, such as your Documents folder.
+3. Open a terminal in that folder. On Windows: open the folder, then right-click and choose "Open in Terminal". On a Mac: right-click the folder and choose "New Terminal at Folder".
+4. Start Spotter:
+   ```
+   docker compose up -d --build spotter
+   ```
+   The first time takes a few minutes.
+5. Open `http://localhost:8085` in your browser. The first visit walks you through your profile and the kit you own.
+
+Things to know:
+
+- Spotter starts again by itself whenever Docker Desktop starts. In Docker Desktop's settings, turn on "Start Docker Desktop when you sign in" if you want it always there.
+- To stop it: `docker compose down` in the same folder. Your data is kept.
+- To use it from a phone on the same Wi-Fi, open `http://<your computer's IP address>:8085` on the phone. The computer has to be awake. Your firewall may ask whether to allow it.
+
+## Option B: on a home server
+
+You need a Linux machine with Docker and the compose plugin.
+
+1. Get the code:
+   ```
+   git clone <this repository's address> spotter
+   cd spotter
+   ```
+2. Start it:
+   ```
+   docker compose up -d --build spotter
+   ```
+3. Open `http://<your server's address>:8085` from any device on your network.
+
+## Updating
+
+Laptop: download the ZIP again and unzip it over the same folder, replacing files. Server: run `git pull`. Then, either way:
 
 ```
-git clone <this repository's address> spotter
-cd spotter
 docker compose up -d --build spotter
 ```
 
-Open `http://<your server's address>:8085`. The first visit walks you through setting up a profile and the kit you own.
-
-## Phones: offline use and reminders
-
-Phones only allow offline use and notifications over HTTPS. The second container (Caddy) provides that with a free DuckDNS name, without opening anything to the internet.
-
-1. Create a name at duckdns.org and point it at your server's address on your home network.
-2. Copy `.env.example` to `.env` and fill in the name and your DuckDNS token.
-3. Run `docker compose up -d --build`.
-4. Open `https://<your name>.duckdns.org:8443` on the phone and add it to the Home Screen.
-
-## Update
-
-```
-git pull
-docker compose up -d --build
-```
+Your profiles and history are kept: they live in the `data` folder, which is not part of the download.
 
 ## Your data
 
-Everything personal is in the `data` folder next to this file: the database, daily backups, and any clips you add. Copy that folder to back it up. It is never part of this repository, and neither is `.env`.
+Everything personal is in the `data` folder next to this file: the database, a daily backup of it, and any clips you add. Copy that folder to back it up or to move to another machine.
 
 The time zone is set in `docker-compose.yml` (`TZ=Europe/London`). Change it if you live elsewhere.
+
+## Optional: phone offline mode and reminders
+
+Phones only allow offline use and notifications over HTTPS. A second container (Caddy) provides that using a free DuckDNS name. Nothing is opened to the internet.
+
+1. Create a name at duckdns.org and point it at the address of the machine running Spotter on your home network.
+2. Copy `.env.example` to `.env` and fill in the name and your DuckDNS token.
+3. Run `docker compose up -d --build` (without the word `spotter`, so both containers start).
+4. On the phone, open `https://<your name>.duckdns.org:8443` and add it to the Home Screen.
+
+This suits a server, whose address stays the same. A laptop's address on the network can change, and each time it does the DuckDNS name has to be pointed at the new one. Reminders are only sent while Spotter is running.
