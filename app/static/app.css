@@ -263,3 +263,19 @@ a.tile{display:flex;flex-direction:column;gap:4px;min-height:64px;text-decoratio
 div.tile{display:flex;flex-direction:column;gap:5px}div.tile .btn{margin:4px 0 0}div.tile p{margin:2px 0}div.tile .state{margin-top:0}
 .why{margin:6px 0 10px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.why dt{font-weight:700;white-space:nowrap}.why dd{margin:0}
 @media (max-width:520px){.why{grid-template-columns:1fr}.why dt{margin-top:6px}}
+/* ---------- body-area picker ---------- */
+.body-figs{display:flex;justify-content:center;gap:18px}
+.fig{width:118px;height:auto}.fig text{fill:var(--muted);font-size:11px}.fig .skin{fill:#2b303b}
+.fig [data-area]{cursor:pointer;stroke-width:1.5;transition:fill .12s}
+.fig .lv-high,.area-key .lv-high{fill:var(--acc);stroke:var(--acc);background:var(--acc)}
+.fig .lv-regular,.area-key .lv-regular{fill:var(--acc-d);stroke:var(--acc);background:var(--acc-d);border:1.5px solid var(--acc)}
+.fig .lv-low,.area-key .lv-low{fill:#3a404d;stroke:#596173;background:#3a404d;border:1.5px solid #596173}
+.fig .lv-none,.area-key .lv-none{fill:transparent;stroke:#596173;stroke-dasharray:3 3;background:none;border:1.5px dashed #596173}
+.area-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.area-row:first-child{border-top:0}
+.area-row .seg button{padding:8px 9px;min-height:38px;font-size:.85rem}
+.area-key{list-style:none;padding:0;margin:0;display:grid;gap:4px}.area-key li{display:flex;align-items:center;gap:8px}.area-key i{width:14px;height:14px;border-radius:4px;flex:none;box-sizing:border-box}.area-key b{color:var(--text);font-weight:600}
+/* figure beside the buttons only when the card it sits in has the room; otherwise stacked. Sized by its own width, not the window's. */
+.areas{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-start;min-width:0}
+.areas .body-figs{flex:0 0 auto;margin:0 auto}.areas .area-side{flex:1 1 300px;min-width:0;display:grid;gap:10px}
+.area-row .seg{flex:none}.area-row b{min-width:0;overflow-wrap:anywhere}
+fieldset{min-width:0}

@@ -9,7 +9,7 @@
   {% for c in r.cover %}
   <div class="cov {{ c.level }}">
     <span><b>{{ c.name }}</b> <small class="muted">{{ c.sets|kg }} set{{ '' if c.sets == 1 else 's' }}</small></span>
-    {% if c.level in ['none', 'light'] %}<a class="tag {{ c.level }}" href="#gap-{{ c.key }}" data-gap="gap-{{ c.key }}">{{ 'Not trained' if c.level == 'none' else 'Light' }} ›</a>{% else %}<span class="tag {{ c.level }}">{{ {'ok': 'Covered', 'good': 'Well covered'}[c.level] }}</span>{% endif %}
+    {% if c.level in ['none', 'light'] %}<a class="tag {{ c.level }}" href="#gap-{{ c.key }}" data-gap="gap-{{ c.key }}">{{ 'Not trained' if c.level == 'none' else 'Light' }} ›</a>{% else %}<span class="tag {{ c.level }}">{{ {'ok': 'Covered', 'good': 'Well covered', 'off': 'Switched off'}[c.level] }}</span>{% endif %}
     <div class="bar"><i style="width:{{ c.pct }}%"></i></div>
   </div>
   {% endfor %}

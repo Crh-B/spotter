@@ -59,6 +59,15 @@ def secs(dose):
     return int(m.group(1)) * (60 if m.group(2) == "minute" else 1) if m else 0
 
 
+# Warm-up and cool-down moves that are leg work or done on your feet. Left out for anyone who has switched legs off.
+LEGS = {"w_march", "w_legswing", "w_bwsquat", "w_starjump", "w_buttkick", "w_goodmorning", "w_lunge", "w_bridge", "w_runner",
+        "s_hipflexor", "s_quad", "s_hamstring", "s_glute", "s_calf", "s_fold", "s_dog", "r_quads", "r_glutes", "r_calves", "r_hamstrings"}
+
+
+def without_legs(items):
+    return [i for i in items if i["key"] not in LEGS]
+
+
 def eng_gear():
     from . import engine
     return engine.have_gear()

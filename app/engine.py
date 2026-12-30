@@ -176,7 +176,41 @@ def usable(ex, u, gear, kinds):
         return False
     if INCLINE.get(ex["slug"]) and "bench_incline" not in gear:   # lying back at an angle needs a bench whose backrest tilts
         return False
+    if u["areas"] and ":none" in u["areas"] and levels(u).get(area_of(ex)) == "none":   # a body area this person has switched off
+        return False
     return ex["slug"] not in cant(u["id"])
+
+
+LEVELS = ("none", "low", "regular", "high")
+AREA_KEYS = ("chest", "back", "shoulders", "arms", "legs", "core")
+SLOT_AREAS = {"squat": "legs", "hinge": "legs", "lunge": "legs", "hpush": "chest", "hpush2": "chest", "vpush": "shoulders", "hpull": "back", "hpull2": "back"}
+
+
+def slot_area(slot):
+    return SLOT_AREAS.get(slot, "core")
+
+
+def levels(u):
+    """How much of each body area this person wants: none, low, regular or high. Profiles from before this choice existed are read from their old focus areas."""
+    out = {a: "regular" for a in AREA_KEYS}
+    if u["areas"]:
+        for part in u["areas"].split(","):
+            a, _, l = part.partition(":")
+            if a in out and l in LEVELS:
+                out[a] = l
+    else:
+        for a in (u["focus"] or "").split(","):
+            if a in out:
+                out[a] = "high"
+        if u["legs"] == "light" and out["legs"] != "high":
+            out["legs"] = "low"
+    return out
+
+
+def area_of(ex):
+    """The one body area an exercise mainly trains, from the first muscle it lists."""
+    first = ex["muscles"].split(",")[0].strip().lower()
+    return next((k for k, _, words in DAY_AREAS if any(w in first for w in words)), None)
 
 
 def weigh_xp(uid, day):
@@ -400,16 +434,31 @@ def build_plan(uid):
     for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus<>2", (uid,)):
         x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
     x("DELETE FROM plan_days WHERE user_id=? AND bonus<>2", (uid,))
-    focus = [f for f in u["focus"].split(",") if f in FOCUS]
-    focus.sort(key=lambda f: f == "core")   # core already has its own exercise in every workout, so it is last in line for the extras
+    lv = levels(u)
+    # extras go to the high-focus areas; with none marked high they are shared round the regular ones. Core is last in line: it has its own slot.
+    focus = [a for a in FOCUS if lv[a] == "high"] or [a for a in FOCUS if lv[a] == "regular"]
+    focus.sort(key=lambda f: f == "core")
     ptr = {f: 0 for f in focus}
     turn = 0
-    light = u["legs"] == "light" and bool(focus)
+    met = {}   # how many times each area's big lift has come up so far this week
+    total = {}
+    for _, slots, core in DAYS[:st["days"]]:
+        for s in slots + [core]:
+            total[slot_area(s)] = total.get(slot_area(s), 0) + 1
+
+    def keep(slot):
+        """Does this big-lift slot stay? Low focus keeps every second one (always at least one a week); none drops them all."""
+        a = slot_area(slot)
+        met[a] = met.get(a, 0) + 1
+        return lv[a] in ("high", "regular") or (lv[a] == "low" and (total[a] == 1 or met[a] % 2 == 0))
+
     for idx, (name, slots, core) in enumerate(DAYS[:st["days"]]):
         day = x("INSERT INTO plan_days(user_id,idx,name) VALUES(?,?,?)", (uid, idx, name))
         picked = []
-        extra = len([s for s in slots if s in LEG_SLOTS]) if light else 0   # light leg work: that slot goes to a focus area instead
-        for s in [s for s in slots if not (light and s in LEG_SLOTS)]:
+        kept = [s for s in slots if keep(s)]
+        core_on = keep(core)
+        extra = len(slots) - len(kept) + (0 if core_on else 1)   # a dropped slot goes to the areas that are wanted more
+        for s in kept:
             c = next((sl for sl in CHAIN[s] if sl in ok and sl not in picked), None)
             if c:
                 picked.append(c)
@@ -426,7 +475,8 @@ def build_plan(uid):
                     picked.append(c)
                     ptr[f] = (ptr[f] + k + 1) % len(pool)
                     break
-        picked += [c for c in CHAIN[core] if c in ok and c not in picked]
+        if core_on:
+            picked += [c for c in CHAIN[core] if c in ok and c not in picked]
         for o, slug in enumerate(picked):
             sets = st["sets"] if o < main or u["stage"] == 3 else 2
             x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, o, ok[slug]["id"], sets))
@@ -461,7 +511,7 @@ def refresh_park():
 
 
 DAY_AREAS = [("chest", "Chest", ("chest",)), ("back", "Back", ("lats", "upper back", "lower back")), ("shoulders", "Shoulders", ("shoulders",)),
-             ("arms", "Arms", ("biceps", "triceps", "forearms", "grip")), ("legs", "Legs", ("quads", "hamstrings", "glutes", "calves")), ("core", "Core", ("abs", "core", "obliques"))]
+             ("arms", "Arms", ("biceps", "triceps", "forearms", "grip")), ("legs", "Legs", ("quads", "hamstrings", "glutes", "calves", "legs")), ("core", "Core", ("abs", "core", "obliques"))]
 
 
 def name_days(uid):

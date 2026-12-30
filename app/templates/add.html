@@ -54,11 +54,14 @@
       <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
     <label>Outside training, your days are
       <select name="activity">{% for k, v in activity.items() %}<option value="{{ k }}">{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
-    <fieldset><legend>Areas to give extra work (pick any, or none)</legend>
-      <div class="chips">{% for f in focus %}<label class="chip"><input type="checkbox" name="focus" value="{{ f }}"> {{ f|capitalize }}</label>{% endfor %}</div>
-    </fieldset>
     <label class="check"><input type="checkbox" name="spine_care">
       <span>Go easy on my back<br><small class="muted">Swaps heavy barbell lifts that load the spine for dumbbell and bodyweight versions.</small></span></label>
+  </section>
+
+  <section class="wiz-step" data-step="areas" hidden>
+    <h1>How much of each body area?</h1>
+    <p class="lead">Tap a part of the figure to change it, or use the buttons. Leave it as it is for an even, whole-body plan.</p>
+    {% include "_areas.html" %}
   </section>
 
   {% if first %}
@@ -110,6 +113,7 @@
     if (k === 'name' && !f.name.value.trim()) return 'Enter a name to carry on.';
     if (k === 'age' && f.age.value.trim() && !(num(f.age.value) >= 10 && num(f.age.value) <= 100)) return 'Enter an age between 10 and 100, or leave it empty.';
     if (k === 'weight' && f.weight.value.trim() && !(num(f.weight.value) >= 25 && num(f.weight.value) <= 300)) return 'Enter a weight in kg between 25 and 300, or leave it empty.';
+    if (k === 'areas' && !['chest', 'back', 'shoulders', 'arms', 'legs', 'core'].some(function (n) { return f['area_' + n].value !== 'none'; })) return 'Turn at least one body area on.';
     if (k === 'height' && f.height_cm.value.trim() && !(num(f.height_cm.value) >= 100 && num(f.height_cm.value) <= 230)) return 'Enter your height in cm, between 100 and 230, or leave it empty.';
     if (k === 'muscle' && f.muscle_kg.value.trim()) {
       var m = num(f.muscle_kg.value);

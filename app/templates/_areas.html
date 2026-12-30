@@ -1,0 +1,65 @@
+{# Body-area picker: tap a part of the figure, or use the buttons. Expects `levels` (area -> none/low/regular/high). #}
+<div class="areas" id="areas">
+  <div class="body-figs" aria-hidden="true">
+    <svg viewBox="0 0 120 250" class="fig"><text x="60" y="246" text-anchor="middle">Front</text>
+      <circle cx="60" cy="24" r="14" class="skin"/><rect x="54" y="36" width="12" height="10" class="skin"/>
+      <ellipse cx="36" cy="56" rx="12" ry="10" data-area="shoulders"/><ellipse cx="84" cy="56" rx="12" ry="10" data-area="shoulders"/>
+      <path d="M42 48h36a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4V52a4 4 0 0 1 4-4z" data-area="chest"/>
+      <path d="M41 87h38l-3 40H44z" data-area="core"/>
+      <rect x="22" y="66" width="13" height="38" rx="6" data-area="arms"/><rect x="85" y="66" width="13" height="38" rx="6" data-area="arms"/>
+      <rect x="19" y="106" width="12" height="36" rx="6" data-area="arms"/><rect x="89" y="106" width="12" height="36" rx="6" data-area="arms"/>
+      <rect x="43" y="130" width="16" height="56" rx="7" data-area="legs"/><rect x="61" y="130" width="16" height="56" rx="7" data-area="legs"/>
+      <rect x="44" y="189" width="14" height="44" rx="6" data-area="legs"/><rect x="62" y="189" width="14" height="44" rx="6" data-area="legs"/>
+    </svg>
+    <svg viewBox="0 0 120 250" class="fig"><text x="60" y="246" text-anchor="middle">Back</text>
+      <circle cx="60" cy="24" r="14" class="skin"/><rect x="54" y="36" width="12" height="10" class="skin"/>
+      <ellipse cx="36" cy="56" rx="12" ry="10" data-area="shoulders"/><ellipse cx="84" cy="56" rx="12" ry="10" data-area="shoulders"/>
+      <path d="M42 48h36a4 4 0 0 1 4 4l-4 72H42l-4-72a4 4 0 0 1 4-4z" data-area="back"/>
+      <rect x="22" y="66" width="13" height="38" rx="6" data-area="arms"/><rect x="85" y="66" width="13" height="38" rx="6" data-area="arms"/>
+      <rect x="19" y="106" width="12" height="36" rx="6" data-area="arms"/><rect x="89" y="106" width="12" height="36" rx="6" data-area="arms"/>
+      <path d="M42 127h36v16a8 8 0 0 1-8 8H50a8 8 0 0 1-8-8z" data-area="legs"/>
+      <rect x="43" y="153" width="16" height="34" rx="7" data-area="legs"/><rect x="61" y="153" width="16" height="34" rx="7" data-area="legs"/>
+      <rect x="44" y="189" width="14" height="44" rx="6" data-area="legs"/><rect x="62" y="189" width="14" height="44" rx="6" data-area="legs"/>
+    </svg>
+  </div>
+  <div class="area-side">
+  <div class="area-rows">
+    {% for a in ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'] %}
+    <div class="area-row" data-area="{{ a }}"><b>{{ a|capitalize }}</b>
+      <input type="hidden" name="area_{{ a }}" value="{{ levels[a] }}">
+      <span class="seg" role="group" aria-label="{{ a|capitalize }}">{% for l, t in [('none', 'None'), ('low', 'Low'), ('regular', 'Regular'), ('high', 'High')] %}<button type="button" data-level="{{ l }}">{{ t }}</button>{% endfor %}</span></div>
+    {% endfor %}
+  </div>
+  <ul class="small muted area-key">
+    <li><i class="lv-high"></i><b>High:</b> a main lift in every workout, plus extra exercises.</li>
+    <li><i class="lv-regular"></i><b>Regular:</b> a main lift in every workout, no extras. For legs that is a squat or a deadlift-type lift each time.</li>
+    <li><i class="lv-low"></i><b>Low:</b> a main lift in every other workout.</li>
+    <li><i class="lv-none"></i><b>None:</b> never trained. Its exercises are removed everywhere in the app.</li>
+  </ul>
+  <p class="small muted" id="area-note"></p>
+  </div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('areas'), ORDER = ['regular', 'high', 'low', 'none'], note = document.getElementById('area-note');
+  function get(a) { return box.querySelector('input[name=area_' + a + ']').value; }
+  function draw() {
+    var high = 0, on = 0;
+    box.querySelectorAll('.area-row').forEach(function (r) {
+      var lv = get(r.dataset.area); if (lv === 'high') high++; if (lv !== 'none') on++;
+      r.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.level === lv); b.setAttribute('aria-pressed', b.dataset.level === lv); });
+    });
+    box.querySelectorAll('svg [data-area]').forEach(function (s) { s.setAttribute('class', 'lv-' + get(s.dataset.area)); });
+    note.textContent = !on ? 'Everything is set to None, so there would be nothing to train. Turn at least one area on.'
+      : high > 3 ? 'With ' + high + ' areas on High, the extras are spread thin. Two or three give each one more work.'
+      : get('legs') === 'none' ? 'With legs on None, exercises that train the legs are removed. Some upper-body exercises are still done standing: use "I can\'t do this" on any that do not suit you.' : '';
+  }
+  function set(a, lv) { box.querySelector('input[name=area_' + a + ']').value = lv; draw(); }
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-level]'), s = e.target.closest('svg [data-area]');
+    if (b) set(b.closest('.area-row').dataset.area, b.dataset.level);
+    else if (s) set(s.dataset.area, ORDER[(ORDER.indexOf(get(s.dataset.area)) + 1) % ORDER.length]);   // tapping the figure steps through the levels
+  });
+  draw();
+})();
+</script>

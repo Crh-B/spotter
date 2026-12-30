@@ -27,12 +27,13 @@
   <h2>{{ heading }} <small class="muted">{{ list|length }}</small></h2>
   <div class="exgrid">
   {% for e in list %}
-  {% set state = 'no' if e.missing or e.spine or e.cant else 'plan' if e.planned else 'ok' %}
+  {% set state = 'no' if e.missing or e.spine or e.cant or e.off else 'plan' if e.planned else 'ok' %}
   <details class="tile {{ state }}">
     <summary><b>{{ e.ex.name }}</b><span class="muted small">{{ e.ex.muscles.split(',')[0] }} · {{ e.ex.lo }}-{{ e.ex.hi }} {{ e.unit }}</span>
-      <span class="state small">{{ 'Needs kit' if e.missing else 'Back care' if e.spine else "Can't do" if e.cant else 'In your plan' if e.planned else 'Available' }}</span></summary>
+      <span class="state small">{{ 'Needs kit' if e.missing else 'Area off' if e.off else 'Back care' if e.spine else "Can't do" if e.cant else 'In your plan' if e.planned else 'Available' }}</span></summary>
     <p class="small muted">{{ e.ex.muscles }} · {{ e.kit }}{% if bench(e.ex) %} · bench {{ bench(e.ex) }}{% endif %}</p>
     {% if e.missing %}<p class="advice hold small">You would need: {{ e.missing|join(', ') }}. Tick it on the Kit page once you have it.</p>
+    {% elif e.off %}<p class="advice hold small">Left out because you switched this body area off in your profile.</p>
     {% elif e.spine %}<p class="advice hold small">Left out of your plan because back care is switched on in your profile.</p>
     {% elif e.cant %}<p class="advice hold small">You said you can't do this one, so it is never put in your sessions.</p>
     {% elif e.planned %}<p class="small good">In your plan: {{ e.planned|join(', ') }}{% if e.last %} · last done {{ e.last }}{% endif %}</p>
@@ -40,7 +41,7 @@
     {{ visual(e.ex.slug)|safe }}
     <p class="small">{{ e.ex.cues }}</p>
     {% if e.versions %}<p class="small muted">Easier to harder: {{ e.versions|join(' → ') }}.</p>{% endif %}
-    {% if not e.missing and not e.spine %}<div class="row2">
+    {% if not e.missing and not e.spine and not e.off %}<div class="row2">
       {% if not e.cant and not e.planned %}<form method="post" action="/plan/use/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">Put in my next session</button></form>{% endif %}
       <form method="post" action="/cant/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">{{ 'I can do this now' if e.cant else "I can't do this" }}</button></form>
     </div>{% endif %}

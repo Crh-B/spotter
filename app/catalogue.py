@@ -49,7 +49,7 @@ def uses(ex, kit):
 
 
 def entries(u):
-    gear, kinds, no = eng.have_gear(), eng.bar_kinds(), eng.cant(u["id"])
+    gear, kinds, no, lv = eng.have_gear(), eng.bar_kinds(), eng.cant(u["id"]), eng.levels(u)
     bars = {}
     for b in q("SELECT * FROM bars ORDER BY id"):
         for load in BAR_LOADS.get(b["kind"], ()):
@@ -69,7 +69,7 @@ def entries(u):
             kit = "Both dumbbells"
         lad = ladders.L.get(ex["slug"])
         out.append(dict(ex=ex, name=ladders.name(u["id"], ex), main=main, also=also, kit=kit + ("".join(", " + GEAR.get(n, n) for n in needs)),
-                        missing=missing, spine=bool(u["spine_care"] and ex["spine"]), cant=ex["slug"] in no, planned=planned.get(ex["id"], []), last=eng.last_date(u["id"], ex["id"]),
+                        missing=missing, spine=bool(u["spine_care"] and ex["spine"]), cant=ex["slug"] in no, off=lv.get(eng.area_of(ex)) == "none", planned=planned.get(ex["id"], []), last=eng.last_date(u["id"], ex["id"]),
                         versions=[n for n, _, _ in lad[1]] if lad else [], unit="s" if ex["load"] == "time" else "reps",
                         load="kb" if ex["load"] == "kb" else "band" if ex["load"] == "band" else ex["load"]))
     return out

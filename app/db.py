@@ -76,7 +76,7 @@ def init():
     for table, col, kind in [("users", "water_goal_ml", "INTEGER"), ("workouts", "warm", "INTEGER DEFAULT 0"), ("workouts", "cool", "INTEGER DEFAULT 0"), ("workouts", "cid", "TEXT"), ("users", "block", "INTEGER DEFAULT 1"), ("users", "block_started", "TEXT"), ("sets", "lvl", "INTEGER"), ("workouts", "skipped", "TEXT")]:
         if col not in [r["name"] for r in c.execute("PRAGMA table_info(%s)" % table)]:
             c.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, kind))
-    for table, col, kind in [("plan_days", "fav", "INTEGER DEFAULT 0"), ("users", "activity", "TEXT"), ("users", "kcal_adj", "INTEGER DEFAULT 0"), ("users", "kcal_adj_on", "TEXT"), ("users", "legs", "TEXT")]:
+    for table, col, kind in [("plan_days", "fav", "INTEGER DEFAULT 0"), ("users", "activity", "TEXT"), ("users", "kcal_adj", "INTEGER DEFAULT 0"), ("users", "kcal_adj_on", "TEXT"), ("users", "legs", "TEXT"), ("users", "areas", "TEXT")]:
         if col not in [r["name"] for r in c.execute("PRAGMA table_info(%s)" % table)]:
             c.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, kind))
     for old, new in zip("ABCD", "1234"):   # sessions are numbered now

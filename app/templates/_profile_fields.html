@@ -9,11 +9,8 @@
   <select name="activity"><option value="">Not set</option>{% for k, v in activity.items() %}<option value="{{ k }}" {{ 'selected' if p and p.activity==k }}>{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
 <label>Main goal
   <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}" {{ 'selected' if p and p.goal==k }}>{{ v }}</option>{% endfor %}</select></label>
-<fieldset><legend>Focus areas (extra work gets added for these)</legend>
-  <div class="chips">{% for f in focus %}<label class="chip"><input type="checkbox" name="focus" value="{{ f }}" {{ 'checked' if f in mine }}> {{ f|capitalize }}</label>{% endfor %}</div>
+<fieldset><legend>How much of each body area</legend>
+{% include "_areas.html" %}
 </fieldset>
-<label>Leg work
-  <select name="legs"><option value="">Standard: a squat or a deadlift-type lift in every workout</option><option value="light" {{ 'selected' if p and p.legs=='light' }}>Light: drop the squats, keep the deadlift-type lift</option></select>
-  <small class="muted">Light gives the squat's place to one of your focus areas. The deadlift-type lift stays because it is also your main lower-back and hamstring exercise. Your quads then get no direct work, so only choose it if that is what you want.</small></label>
 <label class="check"><input type="checkbox" name="spine_care" {{ 'checked' if p and p.spine_care }}>
   <span>Avoid heavy barbell loading on the spine<br><small class="muted">Swaps back squats, barbell rows, overhead barbell press and barbell deadlifts for dumbbell and bodyweight versions.</small></span></label>

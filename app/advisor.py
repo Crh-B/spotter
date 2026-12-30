@@ -82,13 +82,18 @@ def report(u):
     top = max(week.values()) or 1
     cover = [dict(key=k, name=n, sets=round(week[k], 1), pct=round(100 * week[k] / top), by=by[k],
                   level="none" if week[k] == 0 else "light" if week[k] < LIGHT else "ok" if week[k] < GOOD else "good") for k, n, _ in MUSCLES]
+    off = {k for k, part in AREA_OF.items() if eng.levels(u)[part] == "none"}   # areas switched off are not gaps, and are shown as off
+    for c in cover:
+        if c["key"] in off:
+            c["level"] = "off"
     gaps = sorted([c for c in cover if c["level"] in ("none", "light")], key=lambda c: c["sets"])
 
     gear, kinds = eng.have_gear(), eng.bar_kinds()
     per_day = round(sum(len(d["items"]) for d in main_days) / max(1, len(main_days)))
     from . import variety
-    st, focus_list, left = eng.STAGES[u["stage"]], [f for f in (u["focus"] or "").split(",") if f], variety.block(u)["left"]
-    focus = eng.listing([f for f in (u["focus"] or "").split(",") if f])
+    st, left, lv = eng.STAGES[u["stage"]], variety.block(u)["left"], eng.levels(u)
+    high = [a for a in eng.AREA_KEYS if lv[a] == "high"]
+    focus = eng.listing(high)
     sp = space()
     area = sp["w"] * sp["l"] if sp["w"] and sp["l"] else None
     small = bool(area and area < 10)
@@ -116,22 +121,26 @@ def report(u):
         g["indirect"] = INDIRECT.get(g["key"], "")
         # three short answers: why it is not in the plan, when it would be, and how to get it in now
         part = AREA_OF[g["key"]]
-        chosen = part in focus_list
-        slots, nf = st["acc"] * st["days"], len(focus_list)
+        level = lv[part]
+        chosen = level == "high"
+        slots, nf = st["acc"] * st["days"], len(high)
         nxt = eng.STAGES.get(u["stage"] + 1)
         if chosen:
-            g["why"] = "%s is one of your focus areas, but you have %d focus area%s sharing %d extra slot%s a week, and %s." % (
+            g["why"] = "%s is on high focus, but %d high-focus area%s share %d extra slot%s a week, and %s." % (
                 part.capitalize(), nf, "" if nf == 1 else "s", slots, "" if slots == 1 else "s",
                 "none went to this part of it" if g["level"] == "none" else "this part only got a little")
             g["when"] = "It can rotate in when your next block starts%s." % (", in %d day%s" % (left, "" if left == 1 else "s") if left else "")
+            if nxt:
+                g["when"] += " Moving up to the %s stage also adds a workout a week, so more extras fit." % nxt["name"]
+        elif level == "low":
+            g["why"] = "You set %s to low focus, so it gets its big lift in every other workout and no extras." % part
+            g["when"] = "When you raise %s to regular or high in your profile." % part
         else:
-            g["why"] = "Each workout is %d big lifts, 1 core move and %d extra%s. Extras only go to your focus areas%s, and %s is not one of them." % (
-                3 if u["legs"] != "light" else 2, st["acc"], "" if st["acc"] == 1 else "s", " (%s)" % focus if focus else "", part)
-            g["when"] = "Never on its own. It only comes in if you add %s as a focus area or add an exercise yourself." % part
-        if nxt and chosen:
-            g["when"] += " Moving up to the %s stage also adds a workout a week, so more extras fit." % nxt["name"]
+            g["why"] = "%s is on regular focus: it gets its big lift%s, but extras only go to high-focus areas%s." % (
+                part.capitalize(), "" if part != "arms" else " indirectly, through presses and rows", " (%s)" % focus if focus else "")
+            g["when"] = "Never on its own. It comes in if you set %s to high, or add an exercise yourself." % part
         g["how"] = ("Press Add to plan on one of these." if g.get("now") else "") + (
-            "" if chosen else " Or tick %s under focus areas in your profile%s." % (part.capitalize(), ", and untick one you care less about" if nf >= slots else ""))
+            "" if chosen else " Or set %s to high in your profile%s." % (part.capitalize(), ", and lower one you care less about" if nf >= slots else ""))
         if not g["now"]:
             g["blocked"] = ("Nothing more can be done for this at home with the kit you have." + (" See the kit suggestions below." if later.get(g["key"]) else "")) if not g["cannot"] \
                 else "The remaining exercises for this are ones you said you can't do."
