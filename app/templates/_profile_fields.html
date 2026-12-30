@@ -5,6 +5,8 @@
   <label>Birth year <input name="birth_year" inputmode="numeric" value="{{ p.birth_year|int if p and p.birth_year else '' }}"></label>
 </div>
 <label>Height (cm) <input name="height_cm" inputmode="decimal" value="{{ p.height_cm|kg if p and p.height_cm else '' }}"></label>
+<label>Outside training, your days are
+  <select name="activity"><option value="">Not set</option>{% for k, v in activity.items() %}<option value="{{ k }}" {{ 'selected' if p and p.activity==k }}>{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
 <label>Main goal
   <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}" {{ 'selected' if p and p.goal==k }}>{{ v }}</option>{% endfor %}</select></label>
 <fieldset><legend>Focus areas (extra work gets added for these)</legend>

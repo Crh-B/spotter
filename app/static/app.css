@@ -259,3 +259,5 @@ a.tile{display:flex;flex-direction:column;gap:4px;min-height:64px;text-decoratio
 .choice input:checked+span{border-color:var(--acc);background:var(--acc-d);color:var(--acc-t)}.choice input:focus-visible+span{outline:2px solid var(--acc-t)}
 @media (min-width:1000px){.kitgrid{grid-template-columns:repeat(4,1fr)}.tile.kit.open{grid-column:span 2}.wiz .kitgrid{grid-template-columns:repeat(4,1fr)}}
 .savebar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:4;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:12px 0}.savebar .btn{margin:0;width:auto}.savebar .warn{color:var(--acc-t)}
+.macro{padding:10px 0;border-top:1px solid var(--line)}.macro:first-of-type{border-top:0}.macro p{margin:6px 0 0}
+div.tile{display:flex;flex-direction:column;gap:5px}div.tile .btn{margin:4px 0 0}div.tile p{margin:2px 0}div.tile .state{margin-top:0}

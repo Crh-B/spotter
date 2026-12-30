@@ -21,7 +21,7 @@
 {% for d in ['M','T','W','T','F','S','S'] %}<span class="dow">{{ d }}</span>{% endfor %}
 {% for wk in cal.weeks %}{% for d in wk %}
 {% if not d %}<span class="day none"></span>
-{% elif d.sessions %}<a class="day has {{ 'today' if d.today }}" href="/workout/{{ d.sessions[0].id }}" title="{{ d.sessions|map(attribute='day_name')|join(', ') }}"><span class="num">{{ d.n }}</span><span class="marks">{% for s in d.sessions %}<i class="{{ 'park' if s.bonus else 'bonus' if 'Bonus day' in s.day_name else '' }}"></i>{% endfor %}</span></a>
+{% elif d.sessions %}<a class="day has {{ 'today' if d.today }}" href="/workout/{{ d.sessions[0].id }}" title="{{ d.sessions|map(attribute='day_name')|join(', ') }}"><span class="num">{{ d.n }}</span><span class="marks">{% for s in d.sessions %}<i class="{{ 'park' if s.bonus == 1 else 'bonus' if 'Bonus day' in s.day_name else '' }}"></i>{% endfor %}</span></a>
 {% else %}<span class="day {{ 'today' if d.today }}"><span class="num">{{ d.n }}</span></span>{% endif %}
 {% endfor %}{% endfor %}
 </div>

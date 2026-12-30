@@ -6,7 +6,7 @@
 {% if shuffled %}<p class="good">{{ shuffled }}</p>{% endif %}
 {% for d in plan %}
 <section class="card">
-  <h2>{{ d.day.name }}{% if d.day.bonus %} <small class="muted">optional bonus</small>{% endif %} <small class="muted">· {{ 'last done ' + days[(d.day.idx, d.day.bonus)] if days.get((d.day.idx, d.day.bonus)) else 'not done yet' }}</small></h2>
+  <h2>{{ d.day.name }}{% if d.day.bonus == 1 %} <small class="muted">optional bonus</small>{% elif d.day.bonus == 2 %} <small class="muted">{{ 'favourite' if d.day.fav else 'built by you' }}</small>{% endif %} <small class="muted">· {{ 'last done ' + days[(d.day.idx, d.day.bonus)] if days.get((d.day.idx, d.day.bonus)) else 'not done yet' }}</small></h2>
   <div class="exgrid">
   {% for it in d['items'] %}
   <details class="tile {{ 'plan' if lasts.get(it.id) else 'todo' }}">
@@ -21,7 +21,7 @@
       <button class="btn ghost sm">Save</button>
     </form>
     <div class="row2"><form method="post" action="/plan/shuffle/{{ it.item_id }}"><button class="btn ghost sm">Try something new</button></form>
-    {% if not d.day.bonus %}<form method="post" action="/plan/remove/{{ it.item_id }}"><button class="btn ghost sm">Remove</button></form>{% endif %}</div>
+    {% if d.day.bonus != 1 %}<form method="post" action="/plan/remove/{{ it.item_id }}"><button class="btn ghost sm">Remove</button></form>{% endif %}</div>
   </details>
   {% endfor %}
   </div>

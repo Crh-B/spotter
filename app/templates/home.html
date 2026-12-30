@@ -88,6 +88,7 @@
     <p class="muted small">Session {{ session_no }} overall.</p>
     <a class="btn ghost" href="/offline/day/{{ nxt.id }}?preview=1">Preview {{ nxt_label }}</a>
     {% for b in bonus %}<form method="post" action="/workout/start/{{ b.id }}"><button class="btn ghost">Bonus: {{ b.name }}</button></form>{% endfor %}
+    <a class="btn ghost" href="/choose">Do a different workout today</a>
   {% else %}
     <p>No plan yet. <a href="/equipment">Check your kit</a> then rebuild the plan.</p>
   {% endif %}

@@ -33,6 +33,12 @@
     <span class="unitbox"><input class="bigin" name="weight" inputmode="decimal" aria-label="Weight in kilograms"><i>kg</i></span>
   </section>
 
+  <section class="wiz-step" data-step="height" data-optional hidden>
+    <h1>How tall are you?</h1>
+    <p class="lead">Optional. With your weight and age it lets the Nutrition page work out daily food targets.</p>
+    <span class="unitbox"><input class="bigin" name="height_cm" inputmode="decimal" aria-label="Height in centimetres"><i>cm</i></span>
+  </section>
+
   <section class="wiz-step" data-step="muscle" data-optional hidden>
     <h1>Muscle mass</h1>
     <p class="lead">Optional. If your scale shows it, enter it as it appears: as a percentage or in kg.</p>
@@ -46,6 +52,8 @@
     <p class="lead">This shapes your plan. You can change all of it later in your profile.</p>
     <label>Main goal
       <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Outside training, your days are
+      <select name="activity">{% for k, v in activity.items() %}<option value="{{ k }}">{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
     <fieldset><legend>Areas to give extra work (pick any, or none)</legend>
       <div class="chips">{% for f in focus %}<label class="chip"><input type="checkbox" name="focus" value="{{ f }}"> {{ f|capitalize }}</label>{% endfor %}</div>
     </fieldset>
@@ -102,6 +110,7 @@
     if (k === 'name' && !f.name.value.trim()) return 'Enter a name to carry on.';
     if (k === 'age' && f.age.value.trim() && !(num(f.age.value) >= 10 && num(f.age.value) <= 100)) return 'Enter an age between 10 and 100, or leave it empty.';
     if (k === 'weight' && f.weight.value.trim() && !(num(f.weight.value) >= 25 && num(f.weight.value) <= 300)) return 'Enter a weight in kg between 25 and 300, or leave it empty.';
+    if (k === 'height' && f.height_cm.value.trim() && !(num(f.height_cm.value) >= 100 && num(f.height_cm.value) <= 230)) return 'Enter your height in cm, between 100 and 230, or leave it empty.';
     if (k === 'muscle' && f.muscle_kg.value.trim()) {
       var m = num(f.muscle_kg.value);
       if (f.muscle_unit.value === 'pct' && !(m > 5 && m < 100)) return 'Enter a percentage between 5 and 100, or leave it empty.';
@@ -136,6 +145,7 @@
     var k = steps[at].dataset.step;
     if (k === 'weight') form.elements.weight.value = '';
     if (k === 'muscle') form.elements.muscle_kg.value = '';
+    if (k === 'height') form.elements.height_cm.value = '';
     show(at + 1);
   });
   form.addEventListener('keydown', function (e) {   // Enter moves on instead of sending a half-finished form

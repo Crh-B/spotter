@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse, JSONResponse, Response, FileResp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
-from . import db, seed, support, offline, variety, ladders, media, engine as eng, catalogue, advisor, push, kit
+from . import db, seed, support, offline, variety, ladders, media, engine as eng, catalogue, advisor, push, kit, fuel
 from .diagrams import diagram
 from .db import q, x, one
 
@@ -89,7 +89,7 @@ def pick(request: Request, uid: int):
 @app.get("/add")
 def add_form(request: Request):
     first = not one("SELECT 1 FROM users")
-    return T.TemplateResponse(request, "add.html", dict(goals=GOALS, focus=eng.FOCUS, first=first, kit=kit.state() if first else None))
+    return T.TemplateResponse(request, "add.html", dict(goals=GOALS, focus=eng.FOCUS, first=first, kit=kit.state() if first else None, activity=fuel.ACTIVITY))
 
 
 @app.post("/add")
@@ -99,12 +99,15 @@ async def add(request: Request):
     first = not one("SELECT 1 FROM users")
     name = str(f.get("name", "")).strip()[:30]
     if not name:
-        return T.TemplateResponse(request, "add.html", dict(goals=GOALS, focus=eng.FOCUS, first=first, kit=kit.state() if first else None, error="Enter a name."), status_code=400)
+        return T.TemplateResponse(request, "add.html", dict(goals=GOALS, focus=eng.FOCUS, first=first, kit=kit.state() if first else None, activity=fuel.ACTIVITY, error="Enter a name."), status_code=400)
     age = num(f.get("age"))
     today = date.today()
+    height = num(f.get("height_cm"))
     uid = x("INSERT INTO users(name,sex,birth_year,height_cm,goal,focus,spine_care,created) VALUES(?,?,?,?,?,?,?,?)",
-            (name, "f" if f.get("sex") == "f" else "m", today.year - int(age) if age and 10 <= age <= 100 else None, None,
+            (name, "f" if f.get("sex") == "f" else "m", today.year - int(age) if age and 10 <= age <= 100 else None, height if height and 100 <= height <= 230 else None,
              f.get("goal") if f.get("goal") in GOALS else "recomp", ",".join(v for v in f.getlist("focus") if v in eng.FOCUS), 1 if f.get("spine_care") else 0, today.isoformat()))
+    if f.get("activity") in fuel.ACTIVITY:
+        x("UPDATE users SET activity=? WHERE id=?", (f.get("activity"), uid))
     weight, muscle = num(f.get("weight")), num(f.get("muscle_kg"))
     weight = weight if weight and 25 <= weight <= 300 else None
     if muscle and f.get("muscle_unit") == "pct":
@@ -254,7 +257,7 @@ def workout(request: Request, wid: int):
             why = dict(sore="sore " + eng.listing([labels[p] for p in s["parts"]]) if s["parts"] else "sore", time="short on time", pain="pain or injury", kit="kit not available", mood="not today").get(s["reason"], "")
             skipped.append(ladders.name(u["id"], ex) + (" (%s)" % why if why else ""))
     return page(request, "workout.html", u, w=w, cards=cards, summary=summary, skipped=skipped, flash=request.session.pop("flash", None),
-                warmup=warm_items(u, groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] else None), cooldown=support.cooldown(groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] else None), resumed=request.query_params.get("resumed"))
+                warmup=warm_items(u, groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] == 1 else None), cooldown=support.cooldown(groups, turn_no(w["started"]), legs, eng.have_gear() if w["bonus"] == 1 else None), resumed=request.query_params.get("resumed"))
 
 
 def turn_no(day):
@@ -434,7 +437,7 @@ def offline_day(request: Request, day_id: int):
     legs = sum(1 for c in cards if c["ex"]["grp"] in support.LOWER)
     w = dict(id=0, day_name=eng.label(u["id"], d), started="", finished=None, warm=0, cool=0, xp=0)
     return T.TemplateResponse(request, "workout.html", dict(u=None, shell=True, w=w, cards=cards, summary=None, flash=None, local=local, skipped=[], parts=[(k, label, eng.PART_WORDS[k]) for k, label, _ in eng.PARTS],
-                              warmup=warm_items(u, groups, turn_no(""), legs, eng.have_gear() if d["bonus"] else None), cooldown=support.cooldown(groups, turn_no(""), legs, eng.have_gear() if d["bonus"] else None), resumed=None),
+                              warmup=warm_items(u, groups, turn_no(""), legs, eng.have_gear() if d["bonus"] == 1 else None), cooldown=support.cooldown(groups, turn_no(""), legs, eng.have_gear() if d["bonus"] == 1 else None), resumed=None),
                               headers={"Cache-Control": "no-store"})
 
 
@@ -471,6 +474,87 @@ def streak_choice(request: Request, choice: str):
     if u and choice in ("keep", "reset"):
         eng.decide_streak(u, choice)
     return go("/")
+
+
+# ---------- a different workout today ----------
+@app.get("/choose")
+def choose(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    nxt = eng.next_day(u["id"])
+    days = eng.plan(u["id"])
+    view = lambda d: dict(day=d["day"], n=len(d["items"]), names=[i["name"] for i in d["items"]], label=eng.label(u["id"], d["day"]))
+    cover = {c["key"]: c for c in advisor.report(u)["cover"]}
+    quiet = [a for a, keys in (("chest", ("chest",)), ("back", ("back", "lower_back")), ("shoulders", ("shoulders", "rear_delts")), ("arms", ("biceps", "triceps", "forearms")),
+                               ("legs", ("quads", "hamstrings", "glutes", "calves")), ("core", ("abs",))) if all(cover.get(k, {}).get("level") in ("none", "light") for k in keys if k in cover)]
+    return page(request, "choose.html", u, nxt=nxt, planned=[view(d) for d in days if not d["day"]["bonus"]], park=[view(d) for d in days if d["day"]["bonus"] == 1],
+                favs=[view(d) for d in days if d["day"]["bonus"] == 2 and d["day"]["fav"]], built=[view(d) for d in days if d["day"]["bonus"] == 2 and not d["day"]["fav"]],
+                areas=catalogue.AREAS, limits=eng.LIMITS, sizes=eng.SIZES, quiet=quiet, park_on=any(k.startswith("park_") or k in ("pullup_park", "dips_park") for k in eng.have_gear()))
+
+
+@app.post("/choose/build")
+async def choose_build(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    f = await request.form()
+    d = eng.build_choice(u, f.getlist("area"), f.get("limit") or "all", f.get("size") or "normal")
+    if not d:
+        request.session["note"] = "Nothing fits those choices with the kit you have. Try more body areas or fewer limits."
+        return go("/choose")
+    return go("/offline/day/%d?preview=1" % d["id"])
+
+
+@app.post("/choose/save/{day_id}")
+def choose_save(request: Request, day_id: int, name: str = Form("")):
+    u = me(request)
+    if u and one("SELECT 1 FROM plan_days WHERE id=? AND user_id=? AND bonus=2", (day_id, u["id"])):
+        name = name.strip()[:40]
+        if name:
+            x("UPDATE plan_days SET fav=1, name=? WHERE id=?", (name, day_id))
+            request.session["note"] = "Saved as a favourite: %s." % name
+        else:
+            request.session["note"] = "Give it a name to save it."
+    return go("/choose")
+
+
+@app.post("/choose/delete/{day_id}")
+def choose_delete(request: Request, day_id: int):
+    u = me(request)
+    if u and one("SELECT 1 FROM plan_days WHERE id=? AND user_id=? AND bonus=2", (day_id, u["id"])):
+        x("DELETE FROM plan_items WHERE day_id=?", (day_id,))
+        x("DELETE FROM plan_days WHERE id=?", (day_id,))
+    return go("/choose")
+
+
+# ---------- food targets ----------
+@app.get("/nutrition")
+def nutrition(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    return page(request, "nutrition.html", u, r=fuel.report(u), goal_name=GOALS.get(u["goal"], ""))
+
+
+@app.post("/nutrition")
+async def nutrition_save(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    f = await request.form()
+    h, age = num(f.get("height_cm")), num(f.get("age"))
+    if h and 100 <= h <= 230:
+        x("UPDATE users SET height_cm=? WHERE id=?", (h, u["id"]))
+    if age and 10 <= age <= 100:
+        x("UPDATE users SET birth_year=? WHERE id=?", (date.today().year - int(age), u["id"]))
+    if f.get("activity") in fuel.ACTIVITY:
+        x("UPDATE users SET activity=? WHERE id=?", (f.get("activity"), u["id"]))
+    if f.get("goal") in GOALS:
+        x("UPDATE users SET goal=? WHERE id=?", (f.get("goal"), u["id"]))
+    if f.get("reset"):
+        x("UPDATE users SET kcal_adj=0, kcal_adj_on=NULL WHERE id=?", (u["id"],))
+    return go("/nutrition")
 
 
 @app.get("/reminders")
@@ -941,7 +1025,7 @@ def profile(request: Request):
     if not u:
         return go("/who")
     lads = [ladders.info(u["id"], e) for e in eng.usable_exercises(u) if e["slug"] in ladders.L]
-    return page(request, "profile.html", u, focus=eng.FOCUS, mine=u["focus"].split(","), saved=request.query_params.get("saved"), lads=lads)
+    return page(request, "profile.html", u, focus=eng.FOCUS, mine=u["focus"].split(","), saved=request.query_params.get("saved"), lads=lads, activity=fuel.ACTIVITY)
 
 
 @app.post("/profile")
@@ -952,6 +1036,7 @@ async def profile_save(request: Request):
     f = await request.form()
     stage = max(1, min(3, int(num(f.get("stage")) or u["stage"])))
     litres = num(f.get("water_l"))
+    x("UPDATE users SET activity=? WHERE id=?", (f.get("activity") if f.get("activity") in fuel.ACTIVITY else None, u["id"]))
     x("UPDATE users SET name=?, sex=?, birth_year=?, height_cm=?, goal=?, focus=?, spine_care=?, stage=?, water_goal_ml=? WHERE id=?",
       (str(f.get("name") or u["name"]).strip(), f.get("sex", "m"), num(f.get("birth_year")), num(f.get("height_cm")), f.get("goal", "recomp"),
        ",".join(f.getlist("focus")), 1 if f.get("spine_care") else 0, stage, int(litres * 1000) if litres and 0.5 <= litres <= 6 else None, u["id"]))

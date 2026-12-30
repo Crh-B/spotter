@@ -87,7 +87,7 @@ def apply(data):
         skips = eng.clean_skips(w.get("skipped"), {int(i["eid"]) for i in items})
         gone = {s["eid"] for s in skips}
         wid = x("INSERT INTO workouts(user_id,day_idx,day_name,bonus,stage,plan,started,warm,cool,cid,skipped) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (u["id"], int(w.get("day_idx") or 0), str(w.get("day_name") or "Session")[:80], 1 if w.get("bonus") else 0, u["stage"],
+                (u["id"], int(w.get("day_idx") or 0), str(w.get("day_name") or "Session")[:80], int(w.get("bonus") or 0) if str(w.get("bonus") or 0) in ("0", "1", "2") else 0, u["stage"],
                  json.dumps([i for i in items if int(i["eid"]) not in gone] if skips else (w.get("items") or [])), str(w.get("started") or fin)[:19], 1 if w.get("warm") else 0, 1 if w.get("cool") else 0, cid,
                  json.dumps(skips) if skips else None))
         for s in sets:

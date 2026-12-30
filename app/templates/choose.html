@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>A different workout today</h1>
+<p class="muted small">Any of these counts towards your week and streak. Your planned workouts stay in the same order: whichever one you skip today is simply next.</p>
+
+<section class="card">
+  <h2>Swap to another planned workout</h2>
+  <div class="exgrid">
+  {% for d in planned %}
+  <div class="tile {{ 'plan' if nxt and d.day.id == nxt.id else 'todo' }}">
+    <b>{{ d.day.name }}</b><span class="muted small">{{ d.n }} exercises</span>
+    <span class="state small">{{ 'Planned for today' if nxt and d.day.id == nxt.id else 'Do this instead' }}</span>
+    <p class="small muted">{{ d.names|join(', ') }}</p>
+    <a class="btn ghost sm" href="/offline/day/{{ d.day.id }}?preview=1">Preview and start</a>
+  </div>
+  {% endfor %}
+  {% for d in park %}
+  <div class="tile todo"><b>{{ d.day.name }}</b><span class="muted small">{{ d.n }} exercises</span><span class="state small">Bonus</span>
+    <p class="small muted">{{ d.names|join(', ') }}</p><a class="btn ghost sm" href="/offline/day/{{ d.day.id }}?preview=1">Preview and start</a></div>
+  {% endfor %}
+  </div>
+</section>
+
+<form method="post" action="/choose/build" class="card stack">
+  <h2>Build one for today</h2>
+  <fieldset><legend>What do you want to work on?</legend>
+    <div class="chips">{% for k, n, _ in areas %}<label class="chip"><input type="checkbox" name="area" value="{{ k }}"> {{ n }}</label>{% endfor %}</div>
+    <p class="muted small">Pick one or more. Leave them all off for a full-body session.</p>
+  </fieldset>
+  {% if quiet %}<p class="advice info small">Getting the least work in your plan right now: {{ quiet|join(', ') }}.</p>{% endif %}
+  <div class="two">
+    <label>Kit available today<select name="limit">{% for k, v in limits.items() %}{% if k != 'park' or park_on %}<option value="{{ k }}">{{ v }}</option>{% endif %}{% endfor %}</select></label>
+    <label>How long<select name="size">{% for k, v in sizes.items() %}<option value="{{ k }}" {{ 'selected' if k == 'normal' }}>{{ v[0] }}: {{ v[1] }} exercises, {{ v[2] }}</option>{% endfor %}</select></label>
+  </div>
+  <button class="btn">Build it and show me</button>
+  <p class="muted small">You see the workout before starting, and can change or skip any exercise in it. Weights and reps carry on from your history.</p>
+</form>
+
+{% if built %}
+<section class="card">
+  <h2>The last one you built</h2>
+  {% for d in built %}
+  <p><b>{{ d.day.name }}</b> <span class="muted small">· {{ d.n }} exercises</span></p>
+  <p class="small muted">{{ d.names|join(', ') }}</p>
+  <a class="btn ghost" href="/offline/day/{{ d.day.id }}?preview=1">Preview and start</a>
+  <form method="post" action="/choose/save/{{ d.day.id }}" class="swap"><input name="name" maxlength="40" placeholder="Name it, e.g. Chest blast" aria-label="Favourite name" required><button class="btn ghost sm">Save as favourite</button></form>
+  <p class="muted small">Unless you save it, it is replaced the next time you build one.</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Your favourites</h2>
+  {% if not favs %}<p class="muted small">None yet. Build a workout above, then save it with a name.</p>{% endif %}
+  <div class="exgrid">
+  {% for d in favs %}
+  <div class="tile ok"><b>{{ d.day.name }}</b><span class="muted small">{{ d.n }} exercises</span>
+    <p class="small muted">{{ d.names|join(', ') }}</p>
+    <a class="btn ghost sm" href="/offline/day/{{ d.day.id }}?preview=1">Preview and start</a>
+    <form method="post" action="/choose/delete/{{ d.day.id }}" onsubmit="return confirm('Delete this favourite?')"><button class="btn ghost sm">Delete</button></form></div>
+  {% endfor %}
+  </div>
+  {% if favs %}<p class="muted small">Favourites also appear on the Plan page, where you can swap or remove their exercises.</p>{% endif %}
+</section>
+{% endblock %}

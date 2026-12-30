@@ -9,7 +9,7 @@
   // 'Week 2 · Day 1 · Workout A' for the next session, worked out on the phone: the training week from the last sync,
   // moved on if its 7 days have passed, plus sessions still waiting to be sent. The server names it for good when it syncs.
   S.label = function (p, d) {
-    if (d.bonus) return d.name;
+    if (d.bonus === 1 || d.bonus === true) return d.name;   // park sessions keep their own name
     var w = p.week || {}, no = w.no || 1, done = w.active ? (w.done || 0) : 0, tgt = w.target || 2;
     var t = new Date(), today = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
     var mine = S.outbox().workouts.filter(function (x) { return x.uid === p.id; });

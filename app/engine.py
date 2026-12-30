@@ -210,6 +210,79 @@ def add_to_plan(u, ex):
     return one("SELECT * FROM plan_days WHERE id=?", (d["day"]["id"],))
 
 
+# ---------- a workout the person builds for today, instead of the planned one ----------
+LIMITS = {"all": "Everything at home", "norack": "No rack today", "dumbbells": "Dumbbells and bodyweight only", "body": "Bodyweight only, no kit", "park": "At the park"}
+SIZES = {"short": ("Short", 4, "about 25 minutes"), "normal": ("Normal", 6, "about 40 minutes"), "long": ("Long", 8, "about 55 minutes")}
+COMPOUND = ("squat", "hinge", "push", "vpush", "pull")
+
+
+def fits(ex, limit, gear):
+    needs = {n for n in ex["needs"].split(",") if n}
+    park = at_park(ex, gear)
+    if limit == "park":
+        return park or (ex["load"] in ("body", "time") and not needs)
+    if park:
+        return False
+    if limit == "norack":
+        return "rack" not in needs
+    if limit == "dumbbells":
+        return ex["load"] in ("db1", "db2", "body", "time") and needs <= {"bench"}
+    if limit == "body":
+        return ex["load"] in ("body", "time") and not needs
+    return True
+
+
+def build_choice(u, areas, limit="all", size="normal"):
+    """Make a one-off workout for the chosen body areas from what is available today. It replaces the person's previous one-off.
+    Returns the plan day, or None when nothing fits."""
+    from . import catalogue
+    order = [k for k, _, _ in catalogue.AREAS]
+    areas = [a for a in order if a in areas] or order
+    gear, n = have_gear(), SIZES.get(size, SIZES["normal"])[1]
+    done = {r["exercise_id"]: r["f"] for r in q("SELECT s.exercise_id, MAX(w.finished) f FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id", (u["id"],))}
+    pools = {a: [] for a in areas}
+    for ex in usable_exercises(u):
+        main = catalogue.areas(ex)[0]
+        if main in pools and fits(ex, limit if limit in LIMITS else "all", gear):
+            pools[main].append(ex)
+    turn = date.today().toordinal()
+    for a in pools:   # big lifts first, then ones this person already knows, varied a little from day to day
+        pools[a].sort(key=lambda e: (e["grp"] not in COMPOUND, e["muscles"].lower().startswith("lower back"), e["id"] not in done,
+                                     {"barbell": 0, "db2": 1, "db1": 1}.get(e["load"], 2), (e["id"] * 7 + turn) % 11))
+    picked, seen, spare, used = [], {}, [], {a: set() for a in areas}
+    while len(picked) < n and any(pools.values()):
+        for a in areas:
+            while pools[a]:
+                # within an area, reach for a muscle not picked yet (biceps as well as triceps, hamstrings as well as quads)
+                first = lambda e: e["muscles"].split(",")[0].strip().lower()
+                new = next((i for i, e in enumerate(pools[a]) if first(e) not in used[a]), 0)
+                ex = pools[a].pop(new)
+                used[a].add(first(ex))
+                key = (ex["grp"], ex["muscles"].split(",")[0].strip().lower())
+                if seen.get(key, 0) >= 2:   # not three versions of the same movement, unless there is nothing else
+                    spare.append(ex)
+                    continue
+                seen[key] = seen.get(key, 0) + 1
+                picked.append(ex)
+                break
+            if len(picked) >= n:
+                break
+    picked += spare[:n - len(picked)]
+    if not picked:
+        return None
+    picked.sort(key=lambda e: (e["grp"] == "core", e["grp"] not in COMPOUND))   # heavy work while fresh, core last
+    for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus=2 AND fav=0", (u["id"],)):
+        x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
+        x("DELETE FROM plan_days WHERE id=?", (d["id"],))
+    labels = dict((k, nme) for k, nme, _ in catalogue.AREAS)
+    name = "Full body" if len(areas) >= 5 else listing([labels[a] for a in areas]).capitalize() if len(areas) > 1 else labels[areas[0]]
+    idx = (one("SELECT MAX(idx) m FROM plan_days WHERE user_id=?", (u["id"],))["m"] or 0) + 100
+    day = x("INSERT INTO plan_days(user_id,idx,name,bonus,fav) VALUES(?,?,?,2,0)", (u["id"], idx, "%s focus" % name))
+    for i, ex in enumerate(picked):
+        x("INSERT INTO plan_items(day_id,ord,exercise_id,sets) VALUES(?,?,?,?)", (day, i, ex["id"], STAGES[u["stage"]]["sets"]))
+    return one("SELECT * FROM plan_days WHERE id=?", (day,))
+
+
 def use_next(u, ex):
     """Put an exercise into this person's next session, in place of the one most like it. Returns (day, name of what it replaced or None)."""
     day = next_day(u["id"])
@@ -321,9 +394,10 @@ def build_plan(uid):
     u = one("SELECT * FROM users WHERE id=?", (uid,))
     st = STAGES[u["stage"]]
     ok = {e["slug"]: e for e in usable_exercises(u)}
-    for d in q("SELECT id FROM plan_days WHERE user_id=?", (uid,)):
+    # workouts the person built themselves (bonus=2) are theirs to keep: only the planned and park days are rebuilt
+    for d in q("SELECT id FROM plan_days WHERE user_id=? AND bonus<>2", (uid,)):
         x("DELETE FROM plan_items WHERE day_id=?", (d["id"],))
-    x("DELETE FROM plan_days WHERE user_id=?", (uid,))
+    x("DELETE FROM plan_days WHERE user_id=? AND bonus<>2", (uid,))
     focus = [f for f in u["focus"].split(",") if f in FOCUS]
     ptr = {f: 0 for f in focus}
     turn = 0
@@ -447,7 +521,7 @@ def slot(no, done, tgt):
 def label(uid, d):
     """The next session's name: its place in the person's training week, then which workout it is ('Week 2 · Day 1 · Workout A').
     Weeks are the 7-day training weeks, so extra sessions inside a week are bonus days and never start the next week early."""
-    if d["bonus"]:
+    if d["bonus"] == 1:
         return d["name"]
     u = one("SELECT * FROM users WHERE id=?", (uid,))
     wk = week(u)
@@ -466,7 +540,7 @@ def relabel(uid=None):
             continue
         days, ps = [date.fromisoformat(r["finished"][:10]) for r in rows], pauses(u["id"])
         name_days(u["id"])
-        now_names = {d["idx"]: d["name"] for d in q("SELECT idx, name FROM plan_days WHERE user_id=? AND bonus=0", (u["id"],))}
+        now_names = {d["idx"]: d["name"] for d in q("SELECT idx, name FROM plan_days WHERE user_id=? AND bonus<>1", (u["id"],))}
         start, no, tgt_now = days[0], 0, target(u)
         while True:   # the same walk as week(), one step per training week
             no += 1
@@ -476,12 +550,12 @@ def relabel(uid=None):
                     end += e - max(s, start)
             i, j = bisect.bisect_left(days, start), bisect.bisect_left(days, end)
             for pos, r in enumerate(rows[i:j]):
-                if r["bonus"]:
+                if r["bonus"] == 1:
                     continue   # park sessions keep their own name, but still take a place in the week
                 # the workout's own name is whatever it was called on the day; sessions from before workouts had names take today's
                 old = r["day_name"].split(" · ")[-1] if r["day_name"] and r["day_name"].count(" · ") >= 2 else ""
                 if not old or re.fullmatch(r"Workout [A-D]", old):
-                    old = now_names.get(r["day_idx"] or 0, "Workout %s" % chr(65 + (r["day_idx"] or 0)))
+                    old = now_names.get(r["day_idx"] or 0, "Your choice" if r["bonus"] == 2 else "Workout %s" % chr(65 + (r["day_idx"] or 0)))
                 name = "%s · %s" % (slot(no, pos, STAGES.get(r["stage"], STAGES[1])["days"]), old)
                 if r["day_name"] != name:
                     x("UPDATE workouts SET day_name=? WHERE id=?", (name, r["id"]))
@@ -879,7 +953,7 @@ def can_level_up(u):
     need = STAGES[u["stage"]]["need"]
     if not need:
         return None
-    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND stage=? AND bonus=0 AND finished IS NOT NULL", (u["id"], u["stage"]))["c"]
+    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND stage=? AND bonus<>1 AND finished IS NOT NULL", (u["id"], u["stage"]))["c"]
     return dict(done=done, need=need, ready=done >= need, next=STAGES[u["stage"] + 1])
 
 

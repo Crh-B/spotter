@@ -116,7 +116,7 @@
       h += (trained ? '<h2>Done for today</h2><p class="good">Today\'s session is logged. ' + lab(nxt) + ' is next, ideally after a day\'s rest.</p>' + btn(nxt, 'ghost', 'Start ' + lab(nxt) + ' now anyway')
                     : '<h2>Next up</h2>' + btn(nxt, '', 'Start ' + lab(nxt))) + '<p class="muted small">' + esc(nxt.summary) + '</p>' +
         (missing['/offline/day/' + nxt.id] ? '' : '<a class="btn ghost" href="/offline/day/' + nxt.id + '?preview=1">Preview ' + lab(nxt) + '</a>');
-      main.concat(bonus).forEach(function (d) { if (d.id !== nxt.id) h += btn(d, 'ghost', (d.bonus ? 'Bonus: ' : '') + lab(d)); });
+      main.concat(bonus).forEach(function (d) { if (d.id !== nxt.id) h += btn(d, 'ghost', (d.bonus === 2 ? 'Yours: ' : d.bonus ? 'Bonus: ' : '') + lab(d)); });
     } else h += '<p>No plan on this phone yet.</p>';
     h += '</section>';
 

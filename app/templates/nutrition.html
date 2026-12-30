@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block mainclass %}cols{% endblock %}
+{% block body %}
+<h1>Nutrition</h1>
+<p class="muted small">Daily food targets for {{ u.name }}, aimed at {{ r.goal }}. They are estimates to start from, with no food logging: your weigh-ins show whether they are working.</p>
+{% if r.missing %}
+<form method="post" class="card stack">
+  <h2>A few details first</h2>
+  <p class="small">To work these out the app still needs: {{ r.missing|join('; ') }}.</p>
+  {% if not u.height_cm %}<label>Height (cm)<input name="height_cm" inputmode="decimal"></label>{% endif %}
+  {% if not u.birth_year %}<label>Age<input name="age" inputmode="numeric"></label>{% endif %}
+  {% if not u.activity %}<label>Outside training, your days are<select name="activity">{% for k, v in r.activity.items() %}<option value="{{ k }}">{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="btn">Save</button>
+</form>
+{% else %}
+<section class="card hero">
+  <div class="muted small">Each day, about</div>
+  <div class="big">{{ '{:,}'.format(r.kcal) }} <small class="muted of">kcal</small></div>
+  <div class="muted">Anywhere from {{ '{:,}'.format(r.kcal_lo) }} to {{ '{:,}'.format(r.kcal_hi) }} is on target.</div>
+  {% if r.at_floor %}<p class="advice hold small">This is the lowest the app will suggest. Eating less than this for long makes it hard to train and to get enough nutrients.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Protein, fat and carbohydrate</h2>
+  {% for name, g, lo, hi, why, foods in r.macros %}
+  <div class="macro"><div class="ach-top"><b>{{ name }}</b><span><b>{{ g }} g</b> <span class="muted small">{{ lo }} to {{ hi }} g</span></span></div>
+    <div class="bar"><i style="width:{{ r.share[loop.index0] }}%"></i></div>
+    <p class="small muted">{{ r.share[loop.index0] }}% of your calories. {{ why }} Found in {{ foods }}.</p></div>
+  {% endfor %}
+  <p class="muted small">If you only watch one number, make it protein. Being 10% out on any of these on a given day does not matter: the week matters.</p>
+</section>
+<section class="card">
+  <h2>Is it working?</h2>
+  {% if r.trend %}
+  <p>Over your last {{ r.trend.n }} weigh-ins ({{ r.trend.days }} days) your weight is {{ 'flat' if r.trend.way == 'flat' else 'going ' + r.trend.way + ' by about ' + '%.2f'|format(r.trend.per_week|abs) + ' kg a week' }}.</p>
+  <p class="{{ 'good' if r.trend.on_track else '' }} small">For {{ r.goal }} the aim is {{ '%+.2f'|format(r.trend.aim[0]) }} to {{ '%+.2f'|format(r.trend.aim[1]) }} kg a week. {{ 'You are on track, so the target stays as it is.' if r.trend.on_track else 'That is outside the aim, so the calorie target is nudged by 100 at a time, at most once a fortnight.' }}</p>
+  {% else %}<p class="small">Once you have 3 weigh-ins spread over at least two weeks, this shows whether your weight is moving the way your goal needs, and nudges the calorie target if it is not.</p>{% endif %}
+  {% if r.adj %}<p class="small">Adjustment from your weigh-ins so far: <b>{{ '%+d'|format(r.adj) }} kcal</b>.</p>
+  <form method="post"><button class="btn ghost sm" name="reset" value="1">Clear the adjustment</button></form>{% endif %}
+</section>
+<section class="card">
+  <h2>How this is worked out</h2>
+  <ul class="small">
+    <li>From your weight ({{ r.kg|kg }} kg, weighed {{ r.weighed }}), height ({{ r.cm|kg }} cm), age ({{ r.age }}) and sex, your body uses about {{ '{:,}'.format(r.bmr) }} kcal a day at rest.</li>
+    <li>Your days ("{{ r.activity[u.activity][0]|lower }}") and {{ r.sessions }} training sessions a week bring that to about {{ '{:,}'.format(r.burn) }} kcal.</li>
+    <li>Your goal sets the target a little below or above that.</li>
+    <li>BMI: {{ r.bmi }}, {{ r.bmi_band }}. BMI cannot tell muscle from fat, so treat it as a rough guide if you lift.</li>
+  </ul>
+  <p class="muted small">Formulas like this are commonly 10% or more out for any one person, which is why the weigh-in trend has the final say. These targets are for healthy adults. If you are under 18, pregnant, or have a medical condition that affects what you should eat, ask a doctor or dietitian instead.</p>
+  <form method="post" class="stack">
+    <div class="two"><label>Goal<select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}" {{ 'selected' if u.goal == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Outside training, your days are<select name="activity">{% for k, v in r.activity.items() %}<option value="{{ k }}" {{ 'selected' if u.activity == k }}>{{ v[0] }}</option>{% endfor %}</select></label></div>
+    <div class="two"><label>Height (cm)<input name="height_cm" inputmode="decimal" value="{{ u.height_cm|kg }}"></label><label>Age<input name="age" inputmode="numeric" value="{{ r.age }}"></label></div>
+    <button class="btn ghost">Update</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -20,7 +20,7 @@ def alternative(u, item, avoid=()):
     last = {r["exercise_id"]: r["f"] for r in q("""SELECT s.exercise_id, MAX(w.finished) f FROM sets s JOIN workouts w ON w.id=s.workout_id
                                                  WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id""", (u["id"],))}
     gear_now = eng.have_gear()
-    home = not one("SELECT bonus FROM plan_days WHERE id=?", (item["day_id"],))["bonus"]   # a home workout never gets something that needs the park
+    home = one("SELECT bonus FROM plan_days WHERE id=?", (item["day_id"],))["bonus"] != 1   # a home workout never gets something that needs the park
     pool = [e for e in eng.usable_exercises(u) if e["grp"] == cur["grp"] and e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid
             and not (home and eng.at_park(e, gear_now))]
     if not pool:
@@ -36,7 +36,7 @@ def set_cant(u, ex):
     x("INSERT OR IGNORE INTO cant VALUES(?,?)", (u["id"], ex["slug"]))
     swapped = []
     for it in q("SELECT i.*, d.bonus FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE d.user_id=? AND i.exercise_id=?", (u["id"], ex["id"])):
-        if it["bonus"]:
+        if it["bonus"] == 1:
             continue
         new = shuffle(u, it["id"])
         if new:
@@ -58,7 +58,7 @@ def shuffle(u, item_id):
 def block(u):
     start = u["block_started"] or u["created"] or date.today().isoformat()
     days = (date.today() - date.fromisoformat(start[:10])).days
-    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus=0 AND finished>=?", (u["id"], start[:10]))["c"]
+    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus<>1 AND finished>=?", (u["id"], start[:10]))["c"]
     return dict(n=u["block"] or 1, week=min(4, days // 7 + 1), days=days, done=done, left=max(0, BLOCK_DAYS - days),
                 ready=days >= BLOCK_DAYS and done >= MIN_SESSIONS, need=max(0, MIN_SESSIONS - done))
 
