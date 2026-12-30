@@ -1,15 +1,34 @@
 services:
   spotter:
-    build: .
+    image: ghcr.io/crh-b/spotter:latest      # the ready-built app, published from this repository
     container_name: spotter
     restart: unless-stopped
     ports:
-      - "8085:8085"          # plain http, still works as before
+      - "8085:8085"          # plain http
     environment:
       - TZ=Europe/London
       # - SECRET_KEY=        # optional; one is generated and stored in the data folder if unset
+      # - SPOTTER_UPDATES=off  # uncomment to stop Spotter asking GitHub whether a newer version exists
     volumes:
       - ./data:/data
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    depends_on:
+      - updater
+
+  # Fetches a new version of Spotter and restarts it, only when "Update now" is pressed in the app.
+  # It is the one part that can control Docker. It is not reachable from outside this machine.
+  updater:
+    image: nickfedor/watchtower
+    container_name: spotter-updater
+    restart: unless-stopped
+    command: --http-api-update --label-enable --cleanup
+    environment:
+      - WATCHTOWER_HTTP_API_TOKEN=spotter-local-update
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
 
   # HTTPS front door. Needed for the offline mode on phones. Reads SPOTTER_DOMAIN and DUCKDNS_TOKEN from the .env file.
   caddy:
@@ -25,5 +44,7 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/data:/data
       - ./caddy/config:/config
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     depends_on:
       - spotter

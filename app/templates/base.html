@@ -39,6 +39,7 @@
     <a href="/who" id="menu-switch">Switch person</a>
     <a href="#" data-settings role="button">Settings</a>
     <p class="muted small" id="menu-note" hidden>The server cannot be reached. Home and Body still work from this phone. The greyed-out pages are only available when the server is on.</p>
+    <a href="/update" data-srv class="ver-link {{ 'on' if path.startswith('/update') }}">Updates{% if update_ready %} <span class="dot" title="A new version is available"></span><small>new version</small>{% endif %}</a>
     <p class="muted small ver">Spotter version {{ app_version }}</p>
   </nav>
 </div>

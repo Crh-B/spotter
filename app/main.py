@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse, JSONResponse, Response, FileResp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
-from . import db, seed, support, offline, variety, ladders, media, engine as eng, catalogue, advisor, push, kit, fuel
+from . import db, seed, support, offline, variety, ladders, media, engine as eng, catalogue, advisor, push, kit, fuel, updates
 from .diagrams import diagram
 from .db import q, x, one
 
@@ -15,6 +15,7 @@ db.backup()
 seed.run()
 push.init()
 push.start()
+updates.start()
 ladders.migrate()
 eng.seed_fresh()
 eng.relabel()
@@ -67,6 +68,7 @@ def go(url):
 
 def page(request, name, u, **ctx):
     db.backup()
+    ctx.update(update_ready=updates.state()["newer"])
     ctx.update(u=u, lv=eng.level(u["xp"]) if u else None, goals=GOALS, stages=eng.STAGES, note=request.session.pop("note", None))
     return T.TemplateResponse(request, name, ctx)
 
@@ -411,7 +413,32 @@ def asset_file(ver: str, name: str):
 
 @app.get("/api/ping")
 def api_ping():
-    return dict(ok=True)
+    return dict(ok=True, version=APP_VERSION)
+
+
+# ---------- updates ----------
+@app.get("/update")
+def update_page(request: Request, check: int = 0):
+    u = me(request)
+    if not u:
+        return go("/who")
+    st = updates.check(force=bool(check))
+    if check:
+        return go("/update")
+    return page(request, "update.html", u, st=st, updater=updates.updater_there(), started=request.session.pop("updating", None))
+
+
+@app.post("/update")
+def update_now(request: Request):
+    u = me(request)
+    if not u:
+        return go("/who")
+    st = updates.check(force=True)
+    if st["newer"] and updates.updater_there():
+        updates.install()
+        request.session["updating"] = st["latest"]
+    return go("/update")
+
 
 
 @app.get("/api/pack")

@@ -279,3 +279,5 @@ div.tile{display:flex;flex-direction:column;gap:5px}div.tile .btn{margin:4px 0 0
 .areas .body-figs{flex:0 0 auto;margin:0 auto}.areas .area-side{flex:1 1 300px;min-width:0;display:grid;gap:10px}
 .area-row .seg{flex:none}.area-row b{min-width:0;overflow-wrap:anywhere}
 fieldset{min-width:0}
+.drawer .ver-link{margin-top:auto;font-weight:600;font-size:.9rem}.drawer .ver-link small{color:var(--acc-t);font-weight:600;margin-left:4px}.drawer .ver-link .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc)}.drawer .ver-link+.ver{margin-top:0;padding-top:4px}
+pre.notes{white-space:pre-wrap;font:inherit;font-size:.9rem;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}

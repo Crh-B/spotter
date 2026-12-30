@@ -19,9 +19,9 @@ There are two ways to run it. Pick one.
 3. Open a terminal in that folder. On Windows: open the folder, then right-click and choose "Open in Terminal". On a Mac: right-click the folder and choose "New Terminal at Folder".
 4. Start Spotter:
    ```
-   docker compose up -d --build spotter
+   docker compose up -d spotter
    ```
-   The first time takes a few minutes.
+   The first time downloads Spotter, which takes a minute or two.
 5. Open `http://localhost:8085` in your browser. The first visit walks you through your profile and the kit you own.
 
 Things to know:
@@ -41,19 +41,22 @@ You need a Linux machine with Docker and the compose plugin.
    ```
 2. Start it:
    ```
-   docker compose up -d --build spotter
+   docker compose up -d spotter
    ```
 3. Open `http://<your server's address>:8085` from any device on your network.
 
 ## Updating
 
-Laptop: download the ZIP again and unzip it over the same folder, replacing files. Server: run `git pull`. Then, either way:
+Open **Updates** in Spotter's menu. When a new version is out it says so, shows what changed, and has an **Update now** button. Spotter downloads the new version and restarts by itself, and your profiles and history are kept.
+
+If the button is not there, or something went wrong, do it by hand in the Spotter folder:
 
 ```
-docker compose up -d --build spotter
+docker compose pull
+docker compose up -d
 ```
 
-Your profiles and history are kept: they live in the `data` folder, which is not part of the download.
+How it works: a small second container, the updater, starts alongside Spotter. It is the only part that can control Docker, it cannot be reached from outside your machine, and it only acts when the button is pressed. Spotter asks GitHub about twice a day whether a newer version exists and sends nothing about you. Add `SPOTTER_UPDATES=off` under `environment` in `docker-compose.yml` to stop that.
 
 ## Your data
 
@@ -67,7 +70,17 @@ Phones only allow offline use and notifications over HTTPS. A second container (
 
 1. Create a name at duckdns.org and point it at the address of the machine running Spotter on your home network.
 2. Copy `.env.example` to `.env` and fill in the name and your DuckDNS token.
-3. Run `docker compose up -d --build` (without the word `spotter`, so both containers start).
+3. Run `docker compose up -d --build` (without the word `spotter`, so the HTTPS container is built and started too).
 4. On the phone, open `https://<your name>.duckdns.org:8443` and add it to the Home Screen.
 
 This suits a server, whose address stays the same. A laptop's address on the network can change, and each time it does the DuckDNS name has to be pointed at the new one. Reminders are only sent while Spotter is running.
+
+## Building from the code
+
+To run your own changes instead of the published copy, add this line to `.env` (create the file if you have none):
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+```
+
+On Windows use `;` in place of `:`. After that, `docker compose up -d --build` builds Spotter from this folder.

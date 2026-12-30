@@ -1,0 +1,7 @@
+# For building Spotter from the code in this folder instead of downloading the published copy.
+# Use it by adding this line to your .env file, after which the usual commands build locally:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+services:
+  spotter:
+    build: .
+    pull_policy: build      # never try to download it: always build from this folder

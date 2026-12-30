@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Updates · Spotter{% endblock %}
+{% block body %}
+<h1>Updates</h1>
+{% if started %}
+<section class="card hero" id="updating" data-from="{{ st.current }}">
+  <div class="big">Updating to {{ started }}…</div>
+  <p id="upd-msg">Spotter is fetching the new version and will restart. This page reloads by itself when it is back, usually within a minute or two. Your data is not touched.</p>
+</section>
+{% else %}
+<section class="card hero">
+  <div class="muted small">You are on</div>
+  <div class="big">Version {{ st.current }}</div>
+  {% if not st.enabled %}<p class="muted">Checking for updates is switched off (SPOTTER_UPDATES=off).</p>
+  {% elif st.newer %}<p class="good">Version {{ st.latest }} is available.</p>
+  {% elif st.latest %}<p class="muted">That is the newest version.</p>
+  {% else %}<p class="muted">No published version has been found yet.</p>{% endif %}
+  {% if st.error %}<p class="advice hold small">{{ st.error }} It will try again later.</p>{% endif %}
+  {% if st.checked %}<p class="muted small">Last checked {{ st.checked[:16]|replace('T', ' at ') }}.</p>{% endif %}
+</section>
+{% if st.newer %}
+<section class="card">
+  <h2>What is new in {{ st.latest }}</h2>
+  {% if st.notes %}<pre class="notes">{{ st.notes }}</pre>{% else %}<p class="muted small">No notes were published with this version.</p>{% endif %}
+  {% if updater %}
+  <form method="post"><button class="btn">Update now</button></form>
+  <p class="muted small">Spotter downloads the new version and restarts, which takes a minute or two. Your profiles, history and settings stay as they are. If a session is open on this device, finish it first.</p>
+  {% else %}
+  <p class="advice hold small">This copy of Spotter was started without its updater, so it cannot update itself. In the Spotter folder on the computer that runs it, run:</p>
+  <pre class="notes">docker compose pull
+docker compose up -d</pre>
+  {% endif %}
+</section>
+{% endif %}
+{% if st.enabled %}<p><a class="btn ghost" href="/update?check=1">Check again now</a></p>{% endif %}
+<p class="muted small">Spotter checks GitHub ({{ st.repo }}) for a newer version about twice a day. Nothing about you or your training is sent. Updates only happen when someone presses the button.{% if st.url %} <a href="{{ st.url }}">Release notes on GitHub</a>.{% endif %}</p>
+{% endif %}
+{% endblock %}
+{% block js %}<script>
+(function () {
+  var box = document.getElementById('updating'); if (!box) return;
+  var from = box.dataset.from, msg = document.getElementById('upd-msg'), began = Date.now(), wentDown = false;
+  function poll() {
+    fetch('/api/ping', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.version && d.version !== from) { location.href = '/update'; return; }
+      if (Date.now() - began > 6 * 60 * 1000) { msg.textContent = 'Spotter is still on version ' + from + '. The new version may not have been published for this kind of computer yet. Try again in a few minutes.'; return; }
+      setTimeout(poll, 4000);
+    }).catch(function () {
+      wentDown = true; msg.textContent = 'Restarting on the new version…';
+      if (Date.now() - began > 10 * 60 * 1000) { msg.textContent = 'Spotter has not come back. On the computer that runs it, run "docker compose up -d" in the Spotter folder.'; return; }
+      setTimeout(poll, 3000);
+    });
+  }
+  setTimeout(poll, 5000);
+})();
+</script>{% endblock %}
