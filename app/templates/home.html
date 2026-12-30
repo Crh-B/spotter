@@ -103,13 +103,13 @@
 </section>
 {% endif %}
 <section class="card">
-  <h2>Block {{ block.n }} <small class="muted">· week {{ block.week }} of 4</small></h2>
+  <h2>Block {{ block.n }} <small class="muted">· session {{ [block.done + 1, block.total]|min }} of {{ block.total }}</small></h2>
   {% if block.ready %}
   <p class="good">New block ready. Your main lifts stay; the smaller exercises rotate to ones you have not done lately.</p>
   <form method="post" action="/block/next"><button class="btn">Start block {{ block.n + 1 }} (+150 XP)</button></form>
   {% else %}
-  <div class="bar"><i style="width:{{ [100, (100 * block.days / 28)|int]|min }}%"></i></div>
-  <p class="muted small">{% if block.left %}Fresh exercises unlock in {{ block.left }} day{{ 's' if block.left != 1 }}.{% else %}Do {{ block.need }} more session{{ 's' if block.need != 1 }} to unlock the next block.{% endif %} Want variety sooner? Use "Try something new" on the Plan page.</p>
+  <div class="bar"><i style="width:{{ (100 * block.done / block.total)|int }}%"></i></div>
+  <p class="muted small">Fresh exercises unlock after {{ block.left }} more session{{ 's' if block.left != 1 }}. A block is {{ block.total }} sessions: each planned workout {{ block.rounds }} times, at whatever pace you train. Want variety sooner? Use "Try something new" on the Plan page.</p>
   {% endif %}
 </section>
 

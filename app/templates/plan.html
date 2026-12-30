@@ -2,7 +2,7 @@
 {% block mainclass %}wide{% endblock %}
 {% block body %}
 <h1>Plan <small class="muted">{{ stages[u.stage].name }} · {{ stages[u.stage].days }} a week</small></h1>
-<p class="muted small">Workouts rotate in order and are named after what they mostly train. Leave at least a day between them. The first three exercises of each day are your main lifts and stay the same so progress can be tracked. The rest rotate every 4 weeks (block {{ block.n }}, week {{ block.week }}), or tap "Try something new" on any exercise.</p>
+<p class="muted small">Workouts rotate in order and are named after what they mostly train. Leave at least a day between them. The first three exercises of each day are your main lifts and stay the same so progress can be tracked. The rest rotate each block, which is {{ block.total }} sessions (block {{ block.n }}: {{ block.done }} done), or tap "Try something new" on any exercise.</p>
 {% if shuffled %}<p class="good">{{ shuffled }}</p>{% endif %}
 {% for d in plan %}
 <section class="card">

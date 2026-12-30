@@ -1,11 +1,12 @@
-"""Variety: 4-week blocks that rotate the smaller exercises, one-tap swaps, and what new kit would unlock."""
-from datetime import date
+"""Variety: blocks that rotate the smaller exercises, one-tap swaps, and what new kit would unlock.
+A block is counted in sessions: long enough to do each planned workout four times, however quickly or slowly that happens."""
+from datetime import date, datetime
 from . import engine as eng
 from .db import q, x, one
 
 MAIN = 3            # the first exercises of each day are the main lifts and stay put between blocks
-BLOCK_DAYS = 28
-MIN_SESSIONS = 4
+BIG = {s for k, chain in eng.CHAIN.items() if not k.startswith("core") for s in chain}   # exercises that can fill a big-lift slot
+ROUNDS = 4          # times through every planned workout before the smaller exercises rotate
 
 
 def primary(ex):
@@ -21,8 +22,10 @@ def alternative(u, item, avoid=()):
                                                  WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id""", (u["id"],))}
     gear_now = eng.have_gear()
     home = one("SELECT bonus FROM plan_days WHERE id=?", (item["day_id"],))["bonus"] != 1   # a home workout never gets something that needs the park
-    pool = [e for e in eng.usable_exercises(u) if e["grp"] == cur["grp"] and e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid
-            and not (home and eng.at_park(e, gear_now))]
+    ok = [e for e in eng.usable_exercises(u) if e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid and not (home and eng.at_park(e, gear_now))]
+    # stay in the same body area where there is a choice (a back extra is replaced by a back exercise), then the same kind of movement
+    area = eng.area_of(cur)
+    pool = [e for e in ok if eng.area_of(e) == area and e["grp"] == cur["grp"]] or [e for e in ok if eng.area_of(e) == area] or [e for e in ok if e["grp"] == cur["grp"]]
     if not pool:
         return None
     pool.sort(key=lambda e: (primary(e) != primary(cur), e["id"] in in_plan, last.get(e["id"]) or "", e["id"]))
@@ -58,23 +61,27 @@ def shuffle(u, item_id):
 def block(u):
     start = u["block_started"] or u["created"] or date.today().isoformat()
     days = (date.today() - date.fromisoformat(start[:10])).days
-    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus<>1 AND finished>=?", (u["id"], start[:10]))["c"]
-    return dict(n=u["block"] or 1, week=min(4, days // 7 + 1), days=days, done=done, left=max(0, BLOCK_DAYS - days),
-                ready=days >= BLOCK_DAYS and done >= MIN_SESSIONS, need=max(0, MIN_SESSIONS - done))
+    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus<>1 AND finished>=?", (u["id"], start))["c"]   # a start with a time counts only sessions after it
+    total = ROUNDS * eng.STAGES[u["stage"]]["days"]
+    return dict(n=u["block"] or 1, days=days, done=min(done, total), total=total, left=max(0, total - done), ready=done >= total, rounds=ROUNDS)
 
 
 def next_block(u):
     """Keep the main lifts, swap the rest for something fresh. Returns [(old name, new name)]."""
     changes, used = [], set()
     for d in q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY idx", (u["id"],)):
-        for it in q("SELECT * FROM plan_items WHERE day_id=? AND ord>=? ORDER BY ord", (d["id"], MAIN)):
+        rows = q("SELECT i.*, e.slug FROM plan_items i JOIN exercises e ON e.id=i.exercise_id WHERE i.day_id=? ORDER BY i.ord", (d["id"],))
+        lead = 0   # the big lifts come first and stay; a workout has fewer than three when an area is on low or none
+        while lead < min(MAIN, len(rows)) and rows[lead]["slug"] in BIG:
+            lead += 1
+        for it in rows[lead:]:
             new = alternative(u, it, avoid=used)
             if new:
                 old = one("SELECT name FROM exercises WHERE id=?", (it["exercise_id"],))["name"]
                 x("UPDATE plan_items SET exercise_id=? WHERE id=?", (new["id"], it["id"]))
                 used.add(new["id"])
                 changes.append((d["name"], old, new["name"]))
-    x("UPDATE users SET block=COALESCE(block,1)+1, block_started=?, xp=xp+150 WHERE id=?", (date.today().isoformat(), u["id"]))
+    x("UPDATE users SET block=COALESCE(block,1)+1, block_started=?, xp=xp+150 WHERE id=?", (datetime.now().isoformat(timespec="seconds"), u["id"]))
     return changes
 
 

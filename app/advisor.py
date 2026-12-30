@@ -129,7 +129,7 @@ def report(u):
             g["why"] = "%s is on high focus, but %d high-focus area%s share %d extra slot%s a week, and %s." % (
                 part.capitalize(), nf, "" if nf == 1 else "s", slots, "" if slots == 1 else "s",
                 "none went to this part of it" if g["level"] == "none" else "this part only got a little")
-            g["when"] = "It can rotate in when your next block starts%s." % (", in %d day%s" % (left, "" if left == 1 else "s") if left else "")
+            g["when"] = "It can rotate in when your next block starts%s." % (", after %d more session%s" % (left, "" if left == 1 else "s") if left else "")
             if nxt:
                 g["when"] += " Moving up to the %s stage also adds a workout a week, so more extras fit." % nxt["name"]
         elif level == "low":
