@@ -53,8 +53,8 @@ def check(force=False):
             x("INSERT OR REPLACE INTO kv VALUES('upd_notes',?)", (str(d.get("body") or "")[:4000],))
             x("INSERT OR REPLACE INTO kv VALUES('upd_url',?)", (str(d.get("html_url") or "")[:300],))
     except urllib.error.HTTPError as e:   # GitHub answered, but not with a release
-        if e.code == 404:
-            err = "GitHub has no published version of %s yet. If one was just pushed, it appears a few minutes after the build finishes." % REPO
+        if e.code == 404:   # nothing published yet, so there is nothing newer: not worth a message
+            err = ""
         elif e.code in (403, 429):
             err = "GitHub is limiting checks from this network for now (code %s)." % e.code
         else:

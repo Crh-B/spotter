@@ -13,8 +13,7 @@
   <div class="big">Version {{ st.current }}</div>
   {% if not st.enabled %}<p class="muted">Checking for updates is switched off (SPOTTER_UPDATES=off).</p>
   {% elif st.newer %}<p class="good">Version {{ st.latest }} is available.</p>
-  {% elif st.latest %}<p class="muted">That is the newest version.</p>
-  {% else %}<p class="muted">No published version has been found yet.</p>{% endif %}
+  {% else %}<p class="muted">You're on the latest version.</p>{% endif %}
   {% if st.error %}<p class="advice hold small">{{ st.error }} It will try again later.</p>{% endif %}
   {% if st.checked %}<p class="muted small">Last checked {{ st.checked[:16]|replace('T', ' at ') }}.</p>{% endif %}
 </section>

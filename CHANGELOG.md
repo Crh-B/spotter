@@ -4,7 +4,7 @@ The notes under each version are shown on the Updates page of running copies of 
 
 ## 1.41.1
 
-- The Updates page now says why a check failed, for example when no version has been published yet.
+- The Updates page says "You're on the latest version" when there is nothing newer, and gives the reason if a check fails.
 
 ## 1.41.0
 
