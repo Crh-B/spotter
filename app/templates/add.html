@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Welcome to Spotter' if first else 'Add a person' }}{% endblock %}
+{% block body %}
+<form method="post" class="wiz" id="wiz" novalidate>
+  <div class="wiz-dots" id="wiz-dots" aria-hidden="true"></div>
+  <p class="muted small" id="wiz-count" style="text-align:center;margin:0"></p>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+
+  <section class="wiz-step" data-step="name">
+    <h1>{{ "Welcome to Spotter. What's your name?" if first else "Who's joining?" }}</h1>
+    <p class="lead">This is what the app will call you. There are no passwords: you pick your name from a list.</p>
+    <input class="bigin" name="name" autocomplete="given-name" maxlength="30" aria-label="Your name" required>
+  </section>
+
+  <section class="wiz-step" data-step="age" hidden>
+    <h1>How old are you?</h1>
+    <p class="lead">Used for sensible starting points. You can leave it empty.</p>
+    <input class="bigin" name="age" inputmode="numeric" maxlength="3" aria-label="Age in years" placeholder="years">
+  </section>
+
+  <section class="wiz-step" data-step="sex" hidden>
+    <h1>Sex</h1>
+    <p class="lead">Only used to pick starting weights. You adjust from your first session on.</p>
+    <div class="choice">
+      <label><input type="radio" name="sex" value="m" checked><span>Male</span></label>
+      <label><input type="radio" name="sex" value="f"><span>Female</span></label>
+    </div>
+  </section>
+
+  <section class="wiz-step" data-step="weight" data-optional hidden>
+    <h1>What do you weigh?</h1>
+    <p class="lead">Optional. It starts your weight chart and helps judge moves like pull-ups and dips.</p>
+    <span class="unitbox"><input class="bigin" name="weight" inputmode="decimal" aria-label="Weight in kilograms"><i>kg</i></span>
+  </section>
+
+  <section class="wiz-step" data-step="muscle" data-optional hidden>
+    <h1>Muscle mass</h1>
+    <p class="lead">Optional. If your scale shows it, enter it as it appears: as a percentage or in kg.</p>
+    <span class="unitbox"><input class="bigin" name="muscle_kg" inputmode="decimal" aria-label="Muscle mass">
+      <select name="muscle_unit" aria-label="Unit" style="width:auto"><option value="pct">%</option><option value="kg">kg</option></select></span>
+    <p class="muted small" id="muscle-note" hidden>A percentage needs your weight too. Go back a step and add it, or switch to kg.</p>
+  </section>
+
+  <section class="wiz-step" data-step="goal" hidden>
+    <h1>What are you training for?</h1>
+    <p class="lead">This shapes your plan. You can change all of it later in your profile.</p>
+    <label>Main goal
+      <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Areas to give extra work (pick any, or none)</legend>
+      <div class="chips">{% for f in focus %}<label class="chip"><input type="checkbox" name="focus" value="{{ f }}"> {{ f|capitalize }}</label>{% endfor %}</div>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="spine_care">
+      <span>Go easy on my back<br><small class="muted">Swaps heavy barbell lifts that load the spine for dumbbell and bodyweight versions.</small></span></label>
+  </section>
+
+  {% if first %}
+  <section class="wiz-step" data-step="kit" data-wide hidden>
+    <h1>What do you have at home?</h1>
+    <p class="lead">Tap each thing you own and fill in its details. Skip anything you don't have.</p>
+    <div id="kit-home"></div>
+  </section>
+
+  <section class="wiz-step" data-step="park" data-wide data-optional hidden>
+    <h1>Is there an outdoor gym nearby?</h1>
+    <p class="lead">Optional. Many parks have pull-up bars, dip bars or fitness machines.</p>
+    <div id="kit-park"></div>
+  </section>
+
+  <section class="wiz-step" data-step="room" data-optional hidden>
+    <h1>How big is your training space?</h1>
+    <p class="lead">Optional.</p>
+    <div id="kit-room"></div>
+  </section>
+  <input type="hidden" name="kit" id="kit-json">
+  {% endif %}
+
+  <p class="err" id="wiz-err" hidden></p>
+  <div class="wiz-nav">
+    <button type="button" class="btn ghost back" id="wiz-back" hidden>Back</button>
+    <button type="button" class="btn" id="wiz-next">Next</button>
+  </div>
+  <a href="#" class="wiz-skip muted small" id="wiz-skip" hidden>Skip this step</a>
+  {% if not first %}<p style="text-align:center"><a href="/who" class="muted small">Cancel</a></p>{% endif %}
+</form>
+{% endblock %}
+{% block js %}{% if first %}<script src="{{ asset('kit.js') }}"></script>{% endif %}
+<script>
+(function () {
+  var form = document.getElementById('wiz'), steps = Array.prototype.slice.call(form.querySelectorAll('.wiz-step')), at = 0;
+  var next = document.getElementById('wiz-next'), back = document.getElementById('wiz-back'), skip = document.getElementById('wiz-skip'), err = document.getElementById('wiz-err');
+  var dots = document.getElementById('wiz-dots'), count = document.getElementById('wiz-count');
+  {% if first %}
+  var kit = {{ kit|tojson }}, box = document.getElementById('kit-json');
+  function keep() { box.value = JSON.stringify(kit); }
+  KitEditor(document.getElementById('kit-home'), kit, { part: 'home', onChange: keep });
+  KitEditor(document.getElementById('kit-park'), kit, { part: 'park', onChange: keep });
+  KitEditor(document.getElementById('kit-room'), kit, { part: 'room', onChange: keep });
+  {% endif %}
+  function num(v) { var x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : null; }
+  function check(step) {   // returns a message if this step cannot be left yet
+    var f = form.elements, k = step.dataset.step;
+    if (k === 'name' && !f.name.value.trim()) return 'Enter a name to carry on.';
+    if (k === 'age' && f.age.value.trim() && !(num(f.age.value) >= 10 && num(f.age.value) <= 100)) return 'Enter an age between 10 and 100, or leave it empty.';
+    if (k === 'weight' && f.weight.value.trim() && !(num(f.weight.value) >= 25 && num(f.weight.value) <= 300)) return 'Enter a weight in kg between 25 and 300, or leave it empty.';
+    if (k === 'muscle' && f.muscle_kg.value.trim()) {
+      var m = num(f.muscle_kg.value);
+      if (f.muscle_unit.value === 'pct' && !(m > 5 && m < 100)) return 'Enter a percentage between 5 and 100, or leave it empty.';
+      if (f.muscle_unit.value === 'pct' && !f.weight.value.trim()) return 'A percentage needs your weight too. Go back a step and add it, or switch to kg.';
+      if (f.muscle_unit.value === 'kg' && !(m > 5 && m < 150)) return 'Enter muscle mass in kg, or leave it empty.';
+    }
+    return '';
+  }
+  function show(i) {
+    at = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach(function (s, n) { s.hidden = n !== at; });
+    var s = steps[at], last = at === steps.length - 1;
+    form.classList.toggle('kitstep', s.hasAttribute('data-wide'));
+    back.hidden = at === 0; skip.hidden = !s.hasAttribute('data-optional') || last;
+    next.textContent = last ? 'Finish and build my plan' : 'Next';
+    err.hidden = true;
+    dots.innerHTML = steps.map(function (_, n) { return '<i class="' + (n === at ? 'on' : n < at ? 'done' : '') + '"></i>'; }).join('');
+    count.textContent = 'Step ' + (at + 1) + ' of ' + steps.length;
+    var first = s.querySelector('input.bigin'); if (first) first.focus();
+    window.scrollTo(0, 0);
+  }
+  function go() {
+    var msg = check(steps[at]);
+    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    if (at === steps.length - 1) { {% if first %}keep();{% endif %} next.disabled = true; next.textContent = 'Building your plan…'; form.submit(); return; }
+    show(at + 1);
+  }
+  next.addEventListener('click', go);
+  back.addEventListener('click', function () { show(at - 1); });
+  skip.addEventListener('click', function (e) {
+    e.preventDefault();
+    var k = steps[at].dataset.step;
+    if (k === 'weight') form.elements.weight.value = '';
+    if (k === 'muscle') form.elements.muscle_kg.value = '';
+    show(at + 1);
+  });
+  form.addEventListener('keydown', function (e) {   // Enter moves on instead of sending a half-finished form
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.closest('.kit-body')) { e.preventDefault(); go(); }
+    else if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
+  });
+  form.addEventListener('submit', function (e) { if (at !== steps.length - 1) { e.preventDefault(); go(); } });
+  show(0);
+})();
+</script>{% endblock %}

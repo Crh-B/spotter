@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>Plan <small class="muted">{{ stages[u.stage].name }} · {{ stages[u.stage].days }} a week</small></h1>
+<p class="muted small">Workouts rotate in order and are named after what they mostly train. Leave at least a day between them. The first three exercises of each day are your main lifts and stay the same so progress can be tracked. The rest rotate every 4 weeks (block {{ block.n }}, week {{ block.week }}), or tap "Try something new" on any exercise.</p>
+{% if shuffled %}<p class="good">{{ shuffled }}</p>{% endif %}
+{% for d in plan %}
+<section class="card">
+  <h2>{{ d.day.name }}{% if d.day.bonus %} <small class="muted">optional bonus</small>{% endif %} <small class="muted">· {{ 'last done ' + days[(d.day.idx, d.day.bonus)] if days.get((d.day.idx, d.day.bonus)) else 'not done yet' }}</small></h2>
+  <div class="exgrid">
+  {% for it in d['items'] %}
+  <details class="tile {{ 'plan' if lasts.get(it.id) else 'todo' }}">
+    <summary><b>{{ names.get(it.id, it.name) }}</b><span class="muted small">{{ it.muscles.split(',')[0] }} · {{ it.sets }} × {{ it.lo }}-{{ it.hi }}{{ ' s' if it.load == 'time' }}</span>
+      <span class="state small">{{ 'Last done ' + lasts[it.id] if lasts.get(it.id) else 'Not done yet' }}</span></summary>
+    <p class="small muted">{{ it.muscles }}{% if bench(it) %} · bench {{ bench(it) }}{% endif %}</p>
+    {{ visual(it.slug)|safe }}
+    <p class="small">{{ it.cues }}</p>
+    <form method="post" action="/plan/swap/{{ it.item_id }}" class="swap">
+      <select name="exercise_id" aria-label="Exercise">{% for e in alts.get(it.grp, []) %}<option value="{{ e.id }}" {{ 'selected' if e.id == it.id }}>{{ e.name }}</option>{% endfor %}</select>
+      <select name="sets" aria-label="Sets">{% for n in range(1, 6) %}<option {{ 'selected' if n == it.sets }}>{{ n }}</option>{% endfor %}</select>
+      <button class="btn ghost sm">Save</button>
+    </form>
+    <div class="row2"><form method="post" action="/plan/shuffle/{{ it.item_id }}"><button class="btn ghost sm">Try something new</button></form>
+    {% if not d.day.bonus %}<form method="post" action="/plan/remove/{{ it.item_id }}"><button class="btn ghost sm">Remove</button></form>{% endif %}</div>
+  </details>
+  {% endfor %}
+  </div>
+  <div class="row2 planbtns">
+  <a class="btn ghost" href="/offline/day/{{ d.day.id }}?preview=1">Preview {{ d.day.name }}</a>
+  <form method="post" action="/workout/start/{{ d.day.id }}"><button class="btn ghost">Start {{ d.day.name }}</button></form>
+  </div>
+</section>
+{% endfor %}
+<a class="btn ghost" href="/clips">Add your own exercise clips</a>
+<form method="post" action="/plan/rebuild" onsubmit="return confirm('Rebuild the plan from your profile and kit? Swaps are reset. Logged history is kept.')"><button class="btn ghost">Rebuild plan</button></form>
+{% endblock %}
+{% block js %}<script>document.querySelectorAll('.exgrid details').forEach(function (d) { d.addEventListener('toggle', function () { if (d.open) d.scrollIntoView({ block: 'nearest' }); }); });</script>{% endblock %}

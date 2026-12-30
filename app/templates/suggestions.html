@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Suggestions · Spotter{% endblock %}
+{% block mainclass %}cols{% endblock %}
+{% block body %}
+<h1>Suggestions</h1>
+<section class="card">
+  <h2>What your plan works each week</h2>
+  <p class="muted small">Counted from your current plan: {{ r.days }} days, {{ r.sets }} sets a week. A set counts in full for the main muscle an exercise works and as half for the others. Under {{ 3 }} sets a week is light; {{ 6 }} or more is solid.</p>
+  {% for c in r.cover %}
+  <div class="cov {{ c.level }}">
+    <span><b>{{ c.name }}</b> <small class="muted">{{ c.sets|kg }} set{{ '' if c.sets == 1 else 's' }}</small></span>
+    {% if c.level in ['none', 'light'] %}<a class="tag {{ c.level }}" href="#gap-{{ c.key }}" data-gap="gap-{{ c.key }}">{{ 'Not trained' if c.level == 'none' else 'Light' }} ›</a>{% else %}<span class="tag {{ c.level }}">{{ {'ok': 'Covered', 'good': 'Well covered'}[c.level] }}</span>{% endif %}
+    <div class="bar"><i style="width:{{ c.pct }}%"></i></div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Filling the gaps</h2>
+  {% if not r.gaps %}<p class="good">Nothing is being left out: every muscle group gets at least {{ 3 }} sets a week.</p>{% endif %}
+  {% for g in r.gaps %}
+  <details class="item" id="gap-{{ g.key }}" {{ 'open' if loop.index <= 2 }}>
+    <summary><span>{{ g.name }}</span><span class="tag {{ g.level }}">{{ 'Not trained' if g.level == 'none' else 'Light' }}</span></summary>
+    <p class="small"><b>Why:</b> {{ g.why }}{% if g.by %} It is only touched by {{ g.by|join(', ') }}.{% endif %}{% if g.indirect %} {{ g.indirect }}{% endif %}</p>
+    {% if g.now %}<p class="small"><b>You can train it now with the kit you have.</b> Add one to your plan:</p>
+    {% for e in g.now %}<form method="post" action="/plan/add/{{ e.slug }}" class="freshrow"><span>{{ e.name }}{% if e.roomy %} <small class="muted">needs {{ e.roomy }}</small>{% endif %}</span><button class="btn ghost sm">Add to plan</button></form>{% endfor %}
+    <p class="muted small">Adding one makes that workout a few minutes longer. It goes into whichever workout has the least in it, and Remove on the Plan page takes it out again.</p>
+    {% else %}<p class="small"><b>{{ g.blocked }}</b></p>{% endif %}
+    {% if g.park %}<p class="small"><b>At the park:</b> {{ g.park|join(', ') }}.</p>{% endif %}
+    {% if g.cannot %}<p class="small muted">Left out because you said you can't do them: {{ g.cannot|join(', ') }}.</p>{% endif %}
+    {% for kit, names in g.later %}<p class="small"><b>With {{ kit[0]|lower }}{{ kit[1:] }}:</b> {{ names|join(', ') }}.</p>{% endfor %}
+  </details>
+  {% endfor %}
+  {% if r.gaps %}<p class="muted small">A light area is not always a problem: small muscles get plenty of indirect work, and early stages keep the plan short on purpose. Treat this as a prompt, not a fault list.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Kit worth considering</h2>
+  {% if not r.kit and not r.extras %}<p class="muted">You have everything the app knows how to use.</p>{% endif %}
+  {% for k in r.kit %}
+  <div class="unlock">
+    <b>{{ k.name }}</b> <span class="tag {{ 'good' if k.fits else 'light' }}">{{ 'Fits your room' if k.fits else 'Too big for your room' }}</span>
+    <p class="small">{% if k.helps %}Helps with: {{ k.helps|join(', ') }}. {% endif %}Opens {{ k.adds|length }} exercise{{ '' if k.adds|length == 1 else 's' }}: {{ k.adds|join(', ') }}.</p>
+    <p class="small muted">{{ k.note }}</p>
+  </div>
+  {% endfor %}
+  {% for name, why in r.extras %}<div class="unlock"><b>{{ name }}</b><p class="small muted">{{ why }}</p></div>{% endfor %}
+  <p class="muted small">When you get something, add or tick it on the <a href="/equipment">Kit page</a> and its exercises unlock.</p>
+</section>
+
+<section class="card">
+  <h2>Your space</h2>
+  {% if r.area %}<p class="small">{{ r.space.w|kg }} m by {{ r.space.l|kg }} m, about {{ '%.1f'|format(r.area) }} square metres{% if r.space.open %}, plus an open space elsewhere{% endif %}.</p>
+  <ul class="small">{% for line in r.room %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted small">Add your room's size on the <a href="/equipment">Kit page</a> and suggestions will take it into account.</p>{% endif %}
+</section>
+{% endblock %}
+{% block js %}<script>document.querySelectorAll('[data-gap]').forEach(function (a) { a.addEventListener('click', function () { var d = document.getElementById(a.dataset.gap); if (d) d.open = true; }); });</script>{% endblock %}

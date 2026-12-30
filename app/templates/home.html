@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<section class="card hero">
+  <div class="hero-top">
+    <div><div class="big">Level {{ lv.n }} <small class="muted of">of {{ lv.max }}</small></div><div class="muted">{{ lv.title }} · {{ stages[u.stage].name }} stage ({{ u.stage }} of 3)</div></div>
+    <div class="streak"><b>{{ streak }}</b><span>week streak</span></div>
+  </div>
+  <div class="bar"><i style="width:{{ lv.pct }}%"></i></div>
+  <div class="muted small">{% if lv.top %}Top level reached. {{ '{:,}'.format(lv.xp) }} XP in total.{% else %}{{ lv.into }} / {{ lv.span }} XP to level {{ lv.n + 1 }}{% if lv.next_title %} · next title: {{ lv.next_title[1] }} at level {{ lv.next_title[0] }}{% endif %}{% endif %}</div>
+  <details class="item how"><summary><span>How levels and stages work</span></summary>
+    <p class="small"><b>Levels</b> run from 1 to {{ lv.max }} and come from XP. Each level takes 50 XP more than the one before, so they slow down as you go. Level {{ lv.max }} needs {{ '{:,}'.format(lv.xp + lv.to_max) }} XP in total: you have {{ '{:,}'.format(lv.xp) }}.</p>
+    <p class="small">A session earns 50 XP, plus 10 for every set, 10 each for the warm-up and cool-down, 25 for each personal best and 100 when it completes your week. A weigh-in earns 15.</p>
+    {% if outlook.rows %}<p class="small">At your pace {{ 'since you started' if outlook.weeks < 4 else 'over the last four weeks' }} (about {{ outlook.per_week }} XP a week):</p>
+    <ul class="small">{% for what, when in outlook.rows %}<li>{{ what }}: {{ when }}</li>{% endfor %}</ul>
+    {% elif not lv.top %}<p class="small muted">Once you have trained in the last four weeks, this shows how long the next level and level {{ lv.max }} would take at your pace.</p>{% endif %}
+    <p class="small"><b>Titles:</b> {% for at, t in lv.titles %}{{ t }} from level {{ at }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+    <p class="small"><b>Stages</b> set how much training the plan gives you. There are three, and you choose when to move up once one is unlocked.</p>
+    <ul class="small">{% for n, s in stages.items() %}<li>{{ s.name }}{% if n == u.stage %} (you are here){% endif %}: {{ s.days }} sessions a week, {{ s.sets }} sets of each exercise{% if s.need %}. {{ s.need }} sessions here unlock {{ stages[n + 1].name }}{% endif %}.</li>{% endfor %}</ul>
+  </details>
+</section>
+<div class="hcols">
+<div class="hcol">
+{% if fresh %}
+<section class="card">
+  <h2>New kit, new exercises</h2>
+  <p class="small">These became possible when kit was added. Want any in your next session{% if nxt_label %} ({{ nxt_label }}){% endif %} instead of waiting for them to come round? Each one takes the place of the exercise most like it.</p>
+  {% for e in fresh %}<form method="post" action="/plan/use/{{ e.slug }}" class="freshrow"><span>{{ e.name }} <small class="muted">{{ e.muscles.split(',')[0] }}</small></span><button class="btn ghost sm">Use next session</button></form>{% endfor %}
+  <form method="post" action="/fresh/dismiss"><button class="btn ghost sm">Not now</button></form>
+  <p class="muted small">Not now leaves them to join at your next block. You can still add any of them from the Exercises page.</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>This week</h2>
+  {% for p in house %}
+  <div class="week {{ 'me' if p.me }}">
+    <span class="wname">{{ p.name }} <small class="muted">Lv {{ p.lv.n }}{% if p.streak %} · {{ p.streak }} wk streak{% endif %}</small></span>
+    <span class="pips">{% for i in range(p.target) %}<i class="{{ 'full' if i < p.done }}"></i>{% endfor %}{% if p.done > p.target %}<em>+{{ p.done - p.target }}</em>{% endif %}</span>
+  </div>
+  {% endfor %}
+  {% set need = target - done %}
+  {% if wk.pending %}
+  <div class="expire warn"><span>You missed your target in the week of {{ wk.pending.week.strftime('%-d %b') }}</span><b>{{ wk.pending.streak }} week streak on hold</b>
+    <small>Nothing is lost unless you say so. Keep it and carry on, or start again from zero.</small></div>
+  <div class="two"><form method="post" action="/streak/keep"><button class="btn">Keep my streak</button></form>
+    <form method="post" action="/streak/reset" onsubmit="return confirm('Reset your {{ wk.pending.streak }} week streak to zero?')"><button class="btn ghost">Reset to zero</button></form></div>
+  {% endif %}
+  {% if wk.paused %}
+  <div class="expire"><span>Week paused{% if pause and pause.reason %}: {{ pause.reason }}{% endif %}</span><b>until {{ wk.paused.strftime('%A %-d %b') }}</b>
+    <small>The clock is stopped{% if streak %} and your {{ streak }} week streak is safe{% endif %}. Any session you do still counts.</small></div>
+  <form method="post" action="/pause/end"><button class="btn ghost">Resume now</button></form>
+  {% elif not wk.active %}
+  <div class="expire"><span>{{ 'Your training week' if not last else 'Fresh start' }}</span><b>Starts with your next session</b>
+    <small>Your week begins the day you train and runs for 7 days. Do {{ target }} sessions inside it to build a streak.</small></div>
+  {% elif need <= 0 %}<p class="good">Weekly target hit. Your streak is safe; anything more this week is a bonus.</p>
+  <p class="muted small">Your next week starts in <b class="left" data-end="{{ week_end }}"></b>.</p>
+  {% else %}
+  <div class="expire {{ 'warn' if streak }}">
+    <span>{% if streak %}Your {{ streak }} week streak expires in{% else %}Time left to hit this week's target{% endif %}</span>
+    <b class="left" data-end="{{ week_end }}"></b>
+    <small>{{ need }} more session{{ 's' if need != 1 }} needed by the end of {{ (wk.end - one_day).strftime('%A %-d %b') }} (+100 XP)</small>
+  </div>
+  {% endif %}
+  {% if wk.active %}<p class="muted small">Your week: {{ wk.start.strftime('%a %-d %b') }} to {{ (wk.end - one_day).strftime('%a %-d %b') }}</p>{% endif %}
+  {% if pause and not wk.paused %}<p class="muted small">Pause planned from {{ pause.start }} to {{ pause.end }}.</p><form method="post" action="/pause/end"><button class="btn ghost sm">Cancel the planned pause</button></form>{% endif %}
+  {% if not wk.paused %}<details class="item"><summary><span>Pause my week</span><span class="muted small">injury, holiday, busy spell</span></summary>
+    <form method="post" action="/pause" class="stack">
+      <p class="muted small">Stops the weekly clock so your streak is not at risk. Sessions you do while paused still count.</p>
+      <div class="two"><label>From<input type="date" name="start" value="{{ today }}" min="{{ today }}"></label>
+      <label>For how many weeks<input name="weeks" type="number" inputmode="numeric" min="1" max="52" value="1"></label></div>
+      <label>Reason (optional)<input name="reason" maxlength="80" placeholder="e.g. sprained ankle"></label>
+      <button class="btn ghost">Pause</button>
+    </form></details>{% endif %}
+  <p class="muted small">Last workout: <b>{{ last or 'none yet' }}</b></p>
+</section>
+
+<section class="card">
+  {% if open_w %}
+    <h2>Session in progress</h2>
+    <a class="btn" href="/workout/{{ open_w.id }}">Continue {{ open_w.day_name }}</a>
+  {% elif nxt %}
+    {% if done_today %}<h2>Done for today</h2>
+    <p class="good">Today's session is logged. {{ nxt_label }} is next, ideally after a day's rest.</p>
+    <form method="post" action="/workout/start/{{ nxt.id }}"><button class="btn ghost">Start {{ nxt_label }} now anyway</button></form>
+    {% else %}<h2>Next up</h2>
+    <form method="post" action="/workout/start/{{ nxt.id }}"><button class="btn">Start {{ nxt_label }}</button></form>{% endif %}
+    <p class="muted small">Session {{ session_no }} overall.</p>
+    <a class="btn ghost" href="/offline/day/{{ nxt.id }}?preview=1">Preview {{ nxt_label }}</a>
+    {% for b in bonus %}<form method="post" action="/workout/start/{{ b.id }}"><button class="btn ghost">Bonus: {{ b.name }}</button></form>{% endfor %}
+  {% else %}
+    <p>No plan yet. <a href="/equipment">Check your kit</a> then rebuild the plan.</p>
+  {% endif %}
+</section>
+
+{% if block_flash is not none %}
+<section class="card hero">
+  <div class="big">Block {{ block.n }} unlocked · +150 XP</div>
+  {% if block_flash %}<p class="muted small">Your main lifts stay. New this block:</p>
+  {% for d, old, new in block_flash %}<div class="line"><span>{{ d }}: <b>{{ new }}</b></span><span class="muted">was {{ old }}</span></div>{% endfor %}
+  {% else %}<p class="muted small">Nothing to rotate with your current kit. Add kit on the Kit page to unlock more.</p>{% endif %}
+</section>
+{% endif %}
+<section class="card">
+  <h2>Block {{ block.n }} <small class="muted">· week {{ block.week }} of 4</small></h2>
+  {% if block.ready %}
+  <p class="good">New block ready. Your main lifts stay; the smaller exercises rotate to ones you have not done lately.</p>
+  <form method="post" action="/block/next"><button class="btn">Start block {{ block.n + 1 }} (+150 XP)</button></form>
+  {% else %}
+  <div class="bar"><i style="width:{{ [100, (100 * block.days / 28)|int]|min }}%"></i></div>
+  <p class="muted small">{% if block.left %}Fresh exercises unlock in {{ block.left }} day{{ 's' if block.left != 1 }}.{% else %}Do {{ block.need }} more session{{ 's' if block.need != 1 }} to unlock the next block.{% endif %} Want variety sooner? Use "Try something new" on the Plan page.</p>
+  {% endif %}
+</section>
+
+{% if up %}
+<section class="card">
+  <h2>Next stage: {{ up.next.name }}</h2>
+  <p class="muted small">{{ up.next.days }} sessions a week. Unlocks after {{ up.need }} sessions at this stage.</p>
+  <div class="bar"><i style="width:{{ [100, (100 * up.done / up.need)|int]|min }}%"></i></div>
+  <div class="muted small">{{ up.done }} / {{ up.need }} sessions</div>
+  {% if up.ready %}<form method="post" action="/stage-up"><button class="btn">Move up (+200 XP)</button></form>{% endif %}
+</section>
+{% endif %}
+
+</div>
+<div class="hcol">
+<section class="card awards" id="awards" data-key="a">
+  <h2>Achievements</h2>
+  <div class="awbar">
+    <div class="seg" role="group" aria-label="Layout"><button type="button" data-view="grid">Grid</button><button type="button" data-view="list">List</button></div>
+    <label class="awsort">Order <select class="aw-sort" aria-label="Order"><option value="close">Closest to earning</option><option value="date">Date earned</option><option value="az">A to Z</option></select></label>
+    <label class="check"><input type="checkbox" class="aw-mine"> <span>Only ones I have</span></label>
+  </div>
+  <p class="muted small">Each one has four tiers: bronze, silver, gold and platinum.</p>
+  <div class="achs" id="achs">
+  {% for a in achievements %}
+  <div class="ach t{{ a.tier }}" data-name="{{ a.name }}" data-date="{{ a.date }}" data-pct="{{ a.pct if a.next else -1 }}" data-got="{{ 1 if a.tier else 0 }}">
+    <div class="ach-top"><b>{{ a.name }}</b><span class="medals" role="img" aria-label="{{ a.tier_name if a.tier else 'No tier yet' }}">{% for n in range(1, 5) %}<i class="m{{ n }} {{ 'on' if n <= a.tier }}" title="{{ tiers[n - 1] }}: {{ '{:,}'.format(a.steps[n - 1]) }}{{ ', earned ' + a.dates[n - 1] if a.dates[n - 1] }}"></i>{% endfor %}</span></div>
+    <div class="bar"><i style="width:{{ a.pct }}%"></i></div>
+    <div class="small muted ach-text">{% if a.next %}<b class="now">{{ '{:,}'.format(a.now) }}</b> of {{ '{:,}'.format(a.next) }} {{ a.what }} for {{ a.next_name }}{% else %}<b class="now">{{ '{:,}'.format(a.now) }}</b> {{ a.what }}{% endif %}</div>
+    <div class="small muted ach-held">{% if a.tier %}{{ a.tier_name }} earned {{ a.date_nice }}{% else %}No tier yet{% endif %}</div>
+  </div>
+  {% endfor %}
+  </div>
+  <p class="muted small aw-none" hidden>None earned yet.</p>
+</section>
+</div>
+<div class="hcol">
+<section class="card awards" id="badges-card" data-key="b">
+  <h2>Badges</h2>
+  <div class="awbar">
+    <label class="awsort">Order <select class="aw-sort" aria-label="Order"><option value="close">Closest to earning</option><option value="date">Date earned</option><option value="az">A to Z</option></select></label>
+    <label class="check"><input type="checkbox" class="aw-mine"> <span>Only ones I have</span></label>
+  </div>
+  <p class="muted small">One-off milestones. Ones you have not earned yet say how far off they are.</p>
+  <div class="badges" id="badges">{% for b in badges %}<div class="badge {{ 'got' if b.got }}" data-name="{{ b.name }}" data-date="{{ b.date }}" data-pct="{{ b.pct }}" data-got="{{ 1 if b.got else 0 }}">{% if b.got %}<i class="tick" role="img" aria-label="Earned"></i>{% endif %}<b>{{ b.name }}</b><span>{{ b.desc }}</span>{% if b.got %}<span class="when">Earned {{ b.date_nice }}</span>{% elif b.hint %}<span class="hint">{{ b.hint }}</span>{% endif %}</div>{% endfor %}</div>
+  <p class="muted small aw-none" hidden>None earned yet.</p>
+</section>
+</div>
+</div>
+{% endblock %}
+{% block js %}<script>
+(function () {   // achievements and badges: each card has its own order and "only ones I have", remembered on this device
+  var KEY = 'spotter:awards', st = { view: 'grid', a: { sort: 'close', mine: false }, b: { sort: 'close', mine: false } };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (saved.view) st.view = saved.view;
+    ['a', 'b'].forEach(function (k) { if (saved[k]) { st[k].sort = saved[k].sort || 'close'; st[k].mine = !!saved[k].mine; } });
+    if (saved.sort) { st.a.sort = st.b.sort = saved.sort; st.a.mine = st.b.mine = !!saved.mine; }   // settings from before the cards were split
+  } catch (e) {}
+  function order(how) {
+    return function (a, b) {
+      var A = a.dataset, B = b.dataset;
+      if (how === 'az') return A.name.localeCompare(B.name);
+      if (how === 'date') return (A.date ? 0 : 1) - (B.date ? 0 : 1) || B.date.localeCompare(A.date) || A.name.localeCompare(B.name);
+      var pa = +A.pct, pb = +B.pct, da = pa < 0 || pa >= 100, db = pb < 0 || pb >= 100;   // finished ones go last
+      return (da ? 1 : 0) - (db ? 1 : 0) || pb - pa || A.name.localeCompare(B.name);
+    };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  document.querySelectorAll('.awards').forEach(function (box) {
+    var me = st[box.dataset.key], sel = box.querySelector('.aw-sort'), mine = box.querySelector('.aw-mine'), list = box.querySelector('.achs, .badges');
+    function draw() {
+      if (list.id === 'achs') list.className = 'achs ' + st.view;
+      box.querySelectorAll('[data-view]').forEach(function (b) { b.classList.toggle('on', b.dataset.view === st.view); b.setAttribute('aria-pressed', b.dataset.view === st.view); });
+      sel.value = me.sort; mine.checked = me.mine;
+      var shown = 0;
+      Array.prototype.slice.call(list.children).sort(order(me.sort)).forEach(function (el) { el.hidden = me.mine && el.dataset.got !== '1'; if (!el.hidden) shown++; list.appendChild(el); });
+      box.querySelector('.aw-none').hidden = shown > 0;
+    }
+    box.querySelectorAll('[data-view]').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; save(); draw(); }); });
+    sel.addEventListener('change', function () { me.sort = sel.value; save(); draw(); });
+    mine.addEventListener('change', function () { me.mine = mine.checked; save(); draw(); });
+    draw();
+  });
+})();
+(function () {
+  function show() {
+    document.querySelectorAll('.left').forEach(function (el) {
+      var m = Math.max(0, Math.floor((+el.dataset.end - Date.now()) / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+      el.textContent = d ? d + (d === 1 ? ' day ' : ' days ') + h + (h === 1 ? ' hour' : ' hours') : h ? h + (h === 1 ? ' hour ' : ' hours ') + m % 60 + ' min' : m % 60 + ' min';
+      if (!m) location.reload();
+    });
+  }
+  show(); setInterval(show, 30000);
+})();
+</script>{% endblock %}

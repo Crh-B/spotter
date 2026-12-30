@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block mainclass %}cols{% endblock %}
+{% block body %}
+<h1>Progress</h1>
+{% if sel %}<details class="card fold" id="f-one" open><summary><h2>{{ sel.name }}</h2></summary><p class="muted small">{{ 'Estimated one-rep max per session' if sel.load in ['barbell','ez','db1','db2'] else 'Best set per session' }}</p>{{ chart|safe }}
+<div class="chips">{% for k, n, _ in spans %}<a class="chip {{ 'on' if span == k }}" href="/progress?ex={{ sel.id }}&span={{ k }}">{{ n }}</a>{% endfor %}</div></details>{% endif %}
+{% if lifts %}<details class="card fold" id="f-lifts" open><summary><h2>Your most-trained lifts</h2></summary>
+<p class="muted small">Estimated one-rep max per session for weighted lifts, best set for the others. Tap any exercise under Personal bests for its own chart.</p>
+{% for l, svg in lifts %}<h3>{{ l.name }}</h3>{{ svg|safe }}{% endfor %}
+<div class="chips">{% for k, n, _ in spans %}<a class="chip {{ 'on' if span == k }}" href="/progress?span={{ k }}">{{ n }}</a>{% endfor %}</div></details>{% endif %}
+<details class="card fold" id="f-bests" open><summary><h2>Personal bests <small class="muted">{{ bests|length }}</small></h2></summary>
+{% if not bests %}<p class="muted">Finish a session to see your bests here.</p>{% endif %}
+{% for b in bests %}<a class="line" href="/progress?ex={{ b.ex.id }}"><span>{{ b.ex.name }}</span>
+<span class="muted">{% if b.weighted %}{{ b.top.weight|kg }} kg × {{ b.top.reps }}{% else %}{{ b.top.reps }} {{ b.unit }}{% endif %}</span></a>{% endfor %}
+</details>
+<details class="card fold" id="history" open><summary><h2>History <small class="muted">{{ '{:,}'.format(total) }} session{{ '' if total == 1 else 's' }}</small></h2></summary>
+{% if not total %}<p class="muted">Nothing logged yet.</p>{% else %}
+<div class="calhead">{% if cal.prev %}<a class="btn ghost sm" href="/progress?m={{ cal.prev }}#history" aria-label="Previous month">&lsaquo;</a>{% else %}<span class="gap"></span>{% endif %}
+<b>{{ cal.title }}</b>{% if cal.next %}<a class="btn ghost sm" href="/progress?m={{ cal.next }}#history" aria-label="Next month">&rsaquo;</a>{% else %}<span class="gap"></span>{% endif %}</div>
+<div class="cal" role="grid" aria-label="{{ cal.title }}">
+{% for d in ['M','T','W','T','F','S','S'] %}<span class="dow">{{ d }}</span>{% endfor %}
+{% for wk in cal.weeks %}{% for d in wk %}
+{% if not d %}<span class="day none"></span>
+{% elif d.sessions %}<a class="day has {{ 'today' if d.today }}" href="/workout/{{ d.sessions[0].id }}" title="{{ d.sessions|map(attribute='day_name')|join(', ') }}"><span class="num">{{ d.n }}</span><span class="marks">{% for s in d.sessions %}<i class="{{ 'park' if s.bonus else 'bonus' if 'Bonus day' in s.day_name else '' }}"></i>{% endfor %}</span></a>
+{% else %}<span class="day {{ 'today' if d.today }}"><span class="num">{{ d.n }}</span></span>{% endif %}
+{% endfor %}{% endfor %}
+</div>
+<p class="callegend muted small"><span><i></i> session</span><span><i class="bonus"></i> bonus day</span><span><i class="park"></i> park session</span></p>
+<p class="muted small">Tap a marked day to open that session.</p>
+{% if cal.rows %}<details class="item"><summary><span>Sessions in {{ cal.title }}</span><span class="muted small">{{ cal.rows|length }}</span></summary>
+{% for w in cal.rows|reverse %}<a class="line" href="/workout/{{ w.id }}"><span>{{ w.finished[8:10] }} · {{ w.day_name }}</span><span class="muted">+{{ w.xp }} XP</span></a>{% endfor %}</details>
+{% else %}<p class="muted small">No sessions in {{ cal.title }}.</p>{% endif %}
+<p class="small"><a href="/export.csv">Download everything as a spreadsheet (CSV)</a></p>{% endif %}
+</details>
+{% endblock %}
+{% block js %}<script>
+(function () {   // sections fold away; which ones are folded is remembered on this device
+  var KEY = 'spotter:folds', shut = {};
+  try { shut = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  document.querySelectorAll('details.fold').forEach(function (d) {
+    if (shut[d.id] && !(d.id === 'history' && location.hash === '#history')) d.open = false;
+    d.addEventListener('toggle', function () { shut[d.id] = !d.open; try { localStorage.setItem(KEY, JSON.stringify(shut)); } catch (e) {} });
+  });
+})();
+</script>{% endblock %}

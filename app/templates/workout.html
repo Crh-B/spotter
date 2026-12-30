@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block body %}
+{% macro routine(title, which, list, note, on) %}
+<section class="card routine">
+  <div class="ex-head"><h2>{{ title }}</h2><span class="target">+10 XP</span></div>
+  <p class="muted small">{{ note }}</p>
+  {% for m in list %}
+  <details class="item" {% if m.lad %}data-ladder="{{ m.lad.slug }}" data-level="{{ m.lad.level }}" data-offset="{{ m.lad.offset }}" data-max="{{ m.lad.steps|length - 1 }}"{% endif %}><summary><span>{% if m.lad %}Easy push-ups: {% for v in m.lad.steps %}<span class="var" data-l="{{ loop.index0 }}" {{ 'hidden' if loop.index0 != m.lad.shown }}>{{ v.name|lower }}</span>{% endfor %}{% else %}{{ m.name }}{% endif %}</span><span class="muted dose">{{ m.dose }}{% if m.secs and not w.finished %} <button type="button" class="btn ghost sm tstart" data-secs="{{ m.secs }}" data-sides="{{ m.sides }}" data-label="{{ m.name }}">Start</button>{% endif %}{% if not m.secs and m.slug and not w.finished %} <button type="button" class="btn ghost sm pace" data-label="{{ m.name }}" data-dose="{{ m.dose }}">Pace</button>{% endif %}</span></summary>
+    {% if m.lad %}
+    {% for v in m.lad.steps %}<div class="var" data-l="{{ loop.index0 }}" {{ 'hidden' if loop.index0 != m.lad.shown }}>{{ visual(v.slug)|safe }}<p class="small">{{ v.how }} These should feel easy: they are only to warm up.</p></div>{% endfor %}
+    {% if not w.finished %}<div class="diff"><button type="button" class="btn ghost sm lvl" data-d="-1">Too hard</button><span class="muted small lvl-label"></span><button type="button" class="btn ghost sm lvl" data-d="1">Too easy</button></div>{% endif %}
+    {% else %}{% if m.slug %}{{ visual(m.slug)|safe }}{% endif %}<p class="small">{{ m.how }}</p>{% if m.key == 'w_weigh' and not w.finished %}<p><a class="btn ghost sm" href="{{ '/app#body' if local else '/body' }}">Log a weigh-in</a></p>{% endif %}{% endif %}</details>
+  {% endfor %}
+  <button type="button" class="btn ghost flag {{ 'on' if on }}" data-which="{{ which }}" aria-pressed="{{ 'true' if on else 'false' }}" {{ 'disabled' if w.finished }}>{{ title }} done</button>
+</section>
+{% endmacro %}
+{% if local %}<p class="offbar"><a href="/app" id="backlink">&larr; Back</a><span>{{ local.who }} · <span id="modeword">saved on this phone</span></span></p>
+<div class="card hero" id="previewbar" hidden>
+  <div class="big">Preview</div>
+  <p class="muted small">This is what the session holds. Nothing is recorded until you start it.</p>
+  <button type="button" class="btn pstart">Start <span class="dayname">{{ local.day_name }}</span></button>
+</div>{% endif %}
+<h1><span class="dayname">{{ w.day_name }}</span> <small class="muted">{{ w.started[:10] }}</small></h1>
+{% if local %}<p class="advice info" id="carrynote" hidden></p>{% endif %}
+{% if skipped %}<p class="advice hold">Skipped {{ 'that day' if w.finished else 'today' }}: {{ skipped|join(', ') }}. They stay in your plan for next time.</p>{% endif %}
+
+{% if w.finished %}
+<section class="card hero">
+  <div class="big">Session done{% if flash %} · +{{ flash.xp }} XP{% else %} · +{{ w.xp }} XP{% endif %}</div>
+  {% if summary and summary.prs %}<p class="good">New personal best: {{ summary.prs|join(', ') }}</p>{% endif %}
+  {% if summary and summary.week_hit %}<p class="good">Weekly target hit (+100 XP)</p>{% endif %}
+  {% if flash and flash.badges %}<p class="good">Badge earned: {{ flash.badges|join(', ') }}</p>{% endif %}
+  {% if summary and summary.moved %}{% for old, way, new in summary.moved %}<p class="{{ 'good' if way == 'harder' else 'muted' }}">{{ old }} {{ 'done comfortably: moving up to' if way == 'harder' else 'was a struggle: next time it will be' }} <b>{{ new }}</b>.</p>{% endfor %}{% endif %}
+  <p class="muted small">The notes below are what to do next time.</p>
+  <a class="btn" href="/">Back home</a>
+</section>
+{% else %}
+{% if resumed %}<p class="advice hold">This session was already in progress, so it has been reopened with everything you logged. Finish it, or discard it at the bottom to start a fresh one.</p>{% endif %}
+<p class="muted small">For each set, log what you did and how many more reps you could have done. Every entry saves as you type and survives a refresh.</p>
+{% if local %}<p class="advice info" id="localnote">This copy runs from your phone, so it works with the server off. It is sent to the server the next time Spotter can reach it. Advice and weights are as of the last sync.</p>{% endif %}
+{% endif %}
+
+{% if not w.finished or w.warm %}{{ routine('Warm-up', 'warm', warmup, 'About 5 minutes. Moving stretches only: long holds are saved for the end.', w.warm) }}{% endif %}
+
+{% for c in cards %}
+<section class="card ex" {% if local %}data-name="{{ c.name }}" data-parts="{{ c.parts|join(',') }}" data-alts='{{ c.alts|tojson }}' {% endif %}data-eid="{{ c.ex.id }}" data-lo="{{ c.ex.lo }}" data-hi="{{ c.ex.hi }}" data-risky="{{ 1 if c.risky else 0 }}" data-weighted="{{ 1 if c.opts else 0 }}"{% if c.lad %} data-ladder="{{ c.lad.slug }}" data-level="{{ c.lad.level }}" data-offset="0" data-max="{{ c.lad.steps|length - 1 }}"{% endif %}>
+  <div class="ex-head">
+    <h2>{% if c.lad %}{% for v in c.lad.steps %}<span class="var" data-l="{{ loop.index0 }}" {{ 'hidden' if loop.index0 != c.lad.shown }}>{{ v.name }}</span>{% endfor %}{% else %}{{ c.ex.name }}{% endif %}</h2>
+    <span class="target">{{ c.sets }} × {{ c.sug.target }} {{ c.unit }}{{ ' each side' if c.ex.per_side }}</span>
+  </div>
+  <div class="muted small">{{ c.ex.muscles }} · {% if c.last %}last done <b>{{ c.last }}</b>{% else %}first time{% endif %}</div>
+  {% if local %}<p class="advice hold pending" hidden></p>
+  <p class="skipnote" hidden><span></span> <button type="button" class="btn ghost sm unskip">Undo</button></p>
+  <div class="tweak"><button type="button" class="btn ghost sm tchange">Change</button><button type="button" class="btn ghost sm tskip">Skip today</button></div>
+  {% elif not w.finished %}
+  <details class="item drop"><summary><span>Skip or can't do this?</span></summary>
+    <form method="post" action="/workout/{{ w.id }}/drop/{{ c.ex.id }}" class="row2">
+      <button class="btn ghost sm" name="why" value="mood">Skip it today</button>
+      <button class="btn ghost sm" name="why" value="cant">I can't do this exercise</button>
+    </form>
+    <p class="muted small">Skip leaves it in your plan. "I can't do this" also takes it out of future sessions and puts something similar in its place.{% if c.opts %} If only the weight is the problem, choose "Other weight" in the weight list and log something lighter, such as a plate.{% endif %}</p>
+  </details>{% endif %}
+  <p class="advice {{ c.sug.tone }}">{{ 'Next time: ' if w.finished }}{% if c.opts and c.sug.kg %}<b>{{ c.sug.kg|kg }} kg.</b> {% endif %}{{ c.sug.note }}</p>
+  {% if c.ramp %}<p class="ramp small"><b>Warm-up sets first:</b> {{ c.ramp|join(', then ') }}. Easy and quick, they do not count.</p>{% endif %}
+  {% set bs = bench(c.ex) %}{% if bs %}<p class="ramp small"><b>Bench:</b> {{ bs }}</p>{% endif %}
+  {% if c.opts %}<div class="loadout"></div>{% endif %}
+  {% if c.lad %}
+  {% if c.lad.note and not w.finished %}<p class="advice info small">{{ c.lad.note }} If it is not for you at all, open it on the Exercises page and press "I can't do this" to take it out of your sessions.</p>{% endif %}
+  <details {{ 'open' if not c.seen }}><summary>How to do it</summary>{% for v in c.lad.steps %}<div class="var" data-l="{{ loop.index0 }}" {{ 'hidden' if loop.index0 != c.lad.shown }}>{{ visual(v.slug)|safe }}<p class="small">{{ v.how }}</p></div>{% endfor %}</details>
+  {% if not w.finished %}<div class="diff"><button type="button" class="btn ghost sm lvl" data-d="-1">Too hard</button><span class="muted small lvl-label"></span><button type="button" class="btn ghost sm lvl" data-d="1">Too easy</button></div>
+  <p class="advice info changed" hidden>New version: do as many good reps as you can, stopping 1 or 2 short of your limit. The app tracks each version separately.</p>{% endif %}
+  {% else %}
+  <details {{ 'open' if not c.seen }}><summary>How to do it</summary>{{ visual(c.ex.slug)|safe }}<p class="small">{{ c.ex.cues }}</p></details>
+  {% endif %}
+  {% if c.ex.per_side == 2 %}<p class="muted small sidenote">Each side has its own row: L is left, R is right.</p>{% endif %}
+  <div class="sets">
+    <div class="set head"><span>Set</span><span>{{ 'Weight' if c.opts else '' }}</span><span>{{ c.unit|capitalize }}</span><span>Left in tank</span><span></span></div>
+    {% set split = c.ex.per_side == 2 %}
+    {% for n in range(1, (c.sets * 2 if split else c.sets) + 1) %}
+    {% set d = c.done.get(n) %}
+    <div class="set" data-set="{{ n }}">
+      <span class="n">{% if split %}{{ (n + 1) // 2 }} {{ 'L' if n % 2 else 'R' }}{% else %}{{ n }}{% endif %}</span>
+      {% if c.opts %}
+      <select class="kg" {{ 'disabled' if w.finished }}>
+        {% set cur = d.weight if d and d.weight else c.sug.kg %}
+        {% for o in c.opts %}<option value="{{ o.kg }}" data-side="{{ o.side }}" data-plates="{{ o.plates }}" data-bar="{{ o.bar }}" data-barkg="{{ o.bar_kg|kg }}" data-sidekg="{{ o.side_kg|kg }}" data-pair="{{ 1 if o.pair else 0 }}" data-solid="{{ 1 if o.solid else 0 }}" {{ 'selected' if o.kg == cur }}>{{ o.kg|kg }} kg</option>{% endfor %}
+        {% if cur and cur not in c.opts|map(attribute='kg')|list %}<option value="{{ cur }}" data-other="1" selected>{{ cur|kg }} kg (other)</option>{% endif %}
+        {% if not w.finished %}<option value="other">Other weight…</option>{% endif %}
+      </select>
+      {% elif c.unit == 'sec' and not w.finished %}<button type="button" class="btn ghost sm watch" data-label="{{ c.ex.name }}">Start</button>
+      {% else %}<span></span>{% endif %}
+      <input class="reps" type="number" inputmode="numeric" min="0" max="999" placeholder="{{ c.sug.target }}" value="{{ d.reps if d and d.reps else '' }}" {{ 'disabled' if w.finished }}>
+      <select class="rir" {{ 'disabled' if w.finished }}>
+        <option value="">?</option>
+        {% for v, t in [(0,'0 (max)'),(1,'1'),(2,'2'),(3,'3'),(4,'4+')] %}<option value="{{ v }}" {{ 'selected' if d and d.rir == v }}>{{ t }}</option>{% endfor %}
+      </select>
+      <span class="verdict"></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if not w.finished %}<div class="rest"><span class="muted small">Rest</span>{% for t, l in [(60,'1:00'),(90,'1:30'),(120,'2:00')] %}<button type="button" class="btn ghost sm tstart" data-secs="{{ t }}" data-sides="1" data-label="Rest">{{ l }}</button>{% endfor %}</div>{% endif %}
+</section>
+{% endfor %}
+
+{% if not w.finished or w.cool %}{{ routine('Cool-down', 'cool', cooldown, 'About 5 minutes on the mat. Hold each stretch still and breathe; mild pull, never pain.', w.cool) }}{% endif %}
+
+{% if not w.finished %}
+<div id="tbar" hidden><span id="tlabel"></span><b id="tclock">0:00</b><button type="button" class="btn sm" id="tstop">Stop</button></div>
+{% if local %}
+<button type="button" class="btn pstart" id="pstart2" hidden>Start <span class="dayname">{{ local.day_name }}</span></button>
+<button type="button" class="btn" id="lfinish">Finish session</button>
+<button type="button" class="btn ghost" id="ldiscard">Discard</button>
+{% else %}
+<form method="post" action="/workout/{{ w.id }}/finish"><button class="btn">Finish session</button></form>
+<form method="post" action="/workout/{{ w.id }}/discard" onsubmit="return confirm('Discard this session and everything logged in it?')"><button class="btn ghost">Discard</button></form>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block js %}<script>window.WID={{ w.id }};window.DONE={{ 'true' if w.finished else 'false' }};window.LOCAL={{ (local|tojson) if local else 'null' }};window.PARTS={{ (parts|tojson) if parts else '[]' }};</script><script src="{{ asset('workout.js') }}"></script>{% endblock %}

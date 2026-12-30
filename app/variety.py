@@ -1,0 +1,110 @@
+"""Variety: 4-week blocks that rotate the smaller exercises, one-tap swaps, and what new kit would unlock."""
+from datetime import date
+from . import engine as eng
+from .db import q, x, one
+
+MAIN = 3            # the first exercises of each day are the main lifts and stay put between blocks
+BLOCK_DAYS = 28
+MIN_SESSIONS = 4
+
+
+def primary(ex):
+    return ex["muscles"].split(",")[0].strip().lower()
+
+
+def alternative(u, item, avoid=()):
+    """Another usable exercise for the same area, favouring the same muscle and whatever was done least recently."""
+    cur = one("SELECT * FROM exercises WHERE id=?", (item["exercise_id"],))
+    in_plan = {r["exercise_id"] for r in q("SELECT i.exercise_id FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE d.user_id=?", (u["id"],))}
+    in_day = {r["exercise_id"] for r in q("SELECT exercise_id FROM plan_items WHERE day_id=?", (item["day_id"],))}
+    last = {r["exercise_id"]: r["f"] for r in q("""SELECT s.exercise_id, MAX(w.finished) f FROM sets s JOIN workouts w ON w.id=s.workout_id
+                                                 WHERE w.user_id=? AND w.finished IS NOT NULL GROUP BY s.exercise_id""", (u["id"],))}
+    gear_now = eng.have_gear()
+    home = not one("SELECT bonus FROM plan_days WHERE id=?", (item["day_id"],))["bonus"]   # a home workout never gets something that needs the park
+    pool = [e for e in eng.usable_exercises(u) if e["grp"] == cur["grp"] and e["id"] != cur["id"] and e["id"] not in in_day and e["id"] not in avoid
+            and not (home and eng.at_park(e, gear_now))]
+    if not pool:
+        return None
+    pool.sort(key=lambda e: (primary(e) != primary(cur), e["id"] in in_plan, last.get(e["id"]) or "", e["id"]))
+    return pool[0]
+
+
+def set_cant(u, ex):
+    """Take an exercise out of this person's sessions for good (until they say they can do it). Returns what replaced it."""
+    if one("SELECT 1 FROM cant WHERE user_id=? AND slug=?", (u["id"], ex["slug"])):
+        return []
+    x("INSERT OR IGNORE INTO cant VALUES(?,?)", (u["id"], ex["slug"]))
+    swapped = []
+    for it in q("SELECT i.*, d.bonus FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE d.user_id=? AND i.exercise_id=?", (u["id"], ex["id"])):
+        if it["bonus"]:
+            continue
+        new = shuffle(u, it["id"])
+        if new:
+            swapped.append(new["name"])
+        else:
+            x("DELETE FROM plan_items WHERE id=?", (it["id"],))
+    eng.build_park(u["id"])
+    return swapped
+
+
+def shuffle(u, item_id):
+    item = one("SELECT i.* FROM plan_items i JOIN plan_days d ON d.id=i.day_id WHERE i.id=? AND d.user_id=?", (item_id, u["id"]))
+    new = item and alternative(u, item)
+    if new:
+        x("UPDATE plan_items SET exercise_id=? WHERE id=?", (new["id"], item_id))
+    return new
+
+
+def block(u):
+    start = u["block_started"] or u["created"] or date.today().isoformat()
+    days = (date.today() - date.fromisoformat(start[:10])).days
+    done = one("SELECT COUNT(*) c FROM workouts WHERE user_id=? AND bonus=0 AND finished>=?", (u["id"], start[:10]))["c"]
+    return dict(n=u["block"] or 1, week=min(4, days // 7 + 1), days=days, done=done, left=max(0, BLOCK_DAYS - days),
+                ready=days >= BLOCK_DAYS and done >= MIN_SESSIONS, need=max(0, MIN_SESSIONS - done))
+
+
+def next_block(u):
+    """Keep the main lifts, swap the rest for something fresh. Returns [(old name, new name)]."""
+    changes, used = [], set()
+    for d in q("SELECT * FROM plan_days WHERE user_id=? AND bonus=0 ORDER BY idx", (u["id"],)):
+        for it in q("SELECT * FROM plan_items WHERE day_id=? AND ord>=? ORDER BY ord", (d["id"], MAIN)):
+            new = alternative(u, it, avoid=used)
+            if new:
+                old = one("SELECT name FROM exercises WHERE id=?", (it["exercise_id"],))["name"]
+                x("UPDATE plan_items SET exercise_id=? WHERE id=?", (new["id"], it["id"]))
+                used.add(new["id"])
+                changes.append((d["name"], old, new["name"]))
+    x("UPDATE users SET block=COALESCE(block,1)+1, block_started=?, xp=xp+150 WHERE id=?", (date.today().isoformat(), u["id"]))
+    return changes
+
+
+def usable_slugs(u, gear=None, kinds=None):
+    gear = eng.have_gear() if gear is None else gear
+    kinds = eng.bar_kinds() if kinds is None else kinds
+    return {e["slug"]: e["name"] for e in q("SELECT * FROM exercises ORDER BY id") if eng.usable(e, u, gear, kinds)}
+
+
+def wishlist(u):
+    """Kit you do not have, with the exercises each item would add."""
+    gear, kinds = eng.have_gear(), eng.bar_kinds()
+    have = usable_slugs(u, gear, kinds)
+    out = []
+    ideas = [("kettlebell", "A kettlebell", "Tap the Kettlebells tile on this page and add its weight.", gear, kinds | {"kettlebell"}),
+             ("bands", "Resistance bands", "Tap its tile on this page.", gear | {"bands"}, kinds),
+             ("pullup_bar", "A pull-up bar", "Tap its tile on this page, at home or at the park.", gear | {"pullup_bar"}, kinds),
+             ("dip_bars", "Dip bars", "Tap its tile on this page, at home or at the park.", gear | {"dip_bars"}, kinds),
+             ("bench", "An adjustable bench", "Tap the Bench tile on this page.", gear | {"bench", "bench_incline"}, kinds),
+             ("rack", "A rack", "Tap the Rack tile on this page.", gear | {"rack"}, kinds)]
+    for key, name, how, g2, k2 in ideas:
+        if key in gear or key in kinds:
+            continue
+        gain = [n for s, n in usable_slugs(u, g2, k2).items() if s not in have]
+        if gain:
+            out.append(dict(name=name, how=how, gain=gain))
+    notes = []
+    if "safeties" not in gear and "rack" in gear:
+        notes.append(("Rack safety bars", "No new exercises, but bench and squat sets could then be pushed closer to your limit. Tick it once they are set up and tested."))
+    plates = {p["weight"] for p in q("SELECT weight FROM plates")}
+    if 10 not in plates and plates:
+        notes.append(("A pair of 10 kg plates", "No new exercises, but more barbell weights to choose from and smaller jumps between them."))
+    return out, notes

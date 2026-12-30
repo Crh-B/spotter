@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="auth">
+  <h1>Who's training?</h1>
+  {% for x in people %}
+  <form method="post" action="/who/{{ x.p.id }}"><button class="person"><b>{{ x.p.name }}</b><span>Level {{ x.lv.n }} of {{ x.lv.max }} · {{ x.lv.title }}</span></button></form>
+  {% endfor %}
+  <a class="btn ghost" href="/add">Add a new person</a>
+</div>
+{% endblock %}

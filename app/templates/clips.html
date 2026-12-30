@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Exercise clips <small class="muted">{{ count }} of {{ total }} added</small></h1>
+<p class="muted small">Add your own GIF or video for any exercise and it replaces the animated diagram everywhere, including offline. Anything without a clip keeps its diagram. Clips are shared by everyone in the house.</p>
+{% if msg %}<p class="good">{{ msg }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card stack">
+  <h2>Add several at once</h2>
+  <p class="muted small">Name each file with the exercise's key shown below, for example <b>bench_press.mp4</b>. MP4, WebM, WebP, GIF, PNG or JPG, up to {{ max_mb }} MB each.</p>
+  <input type="file" name="files" multiple accept=".mp4,.webm,.webp,.gif,.png,.jpg,.jpeg">
+  <button class="btn">Upload</button>
+</form>
+{% for g, items in rows|groupby("group") %}
+<section class="card">
+  <h2>{{ g }}</h2>
+  {% for r in items %}
+  <details class="item">
+    <summary><span>{{ r.name }}</span><span class="{{ 'good' if r.url else 'muted' }}">{{ 'clip added' if r.url else r.key }}</span></summary>
+    <p class="small muted">Key: <b>{{ r.key }}</b></p>
+    {{ visual(r.key) }}
+    <form method="post" enctype="multipart/form-data" class="swap">
+      <input type="hidden" name="key" value="{{ r.key }}">
+      <input type="file" name="files" accept=".mp4,.webm,.webp,.gif,.png,.jpg,.jpeg" required>
+      <span></span><button class="btn ghost sm">Upload</button>
+    </form>
+    {% if r.url %}<form method="post"><input type="hidden" name="remove" value="{{ r.key }}"><button class="btn ghost sm">Remove clip</button></form>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

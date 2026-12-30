@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>Kit</h1>
+<p class="muted small">Shared by everyone in the house. Tap a tile to add or change it, then press Save. Adding kit unlocks new exercises; your current plan only changes if something in it can no longer be done.</p>
+{% if unlocked %}
+<section class="card hero">
+  <div class="big">{% if unlocked.gained %}{{ unlocked.gained|length }} new exercise{{ 's' if unlocked.gained|length != 1 }} unlocked{% else %}Kit updated{% endif %}</div>
+  {% if unlocked.badges %}<p class="good">Badge earned: {{ unlocked.badges|join(', ') }} (+50 XP each)</p>{% endif %}
+  {% if unlocked.gained %}<p>{{ unlocked.gained|join(', ') }}</p>
+  <p class="muted small">Home asks each of you whether to use them in your next session. They also join the rotation for your next block.</p>{% endif %}
+</section>
+{% endif %}
+<form method="post" id="kitform">
+  <input type="hidden" name="kit" id="kit-json">
+  <section class="card"><h2>At home</h2><div id="kit-home"></div></section>
+  <section class="card"><h2>At the park or outdoor gym</h2><div id="kit-park"></div></section>
+  <section class="card"><h2>Training space</h2><div id="kit-room"></div><p class="small"><a href="/suggestions">See ideas for your plan and kit</a></p></section>
+  <div class="savebar"><span class="muted small" id="kit-dirty">No changes yet.</span><button class="btn" id="kit-save">Save kit</button></div>
+</form>
+<section class="card">
+  <h2>Unlock more</h2>
+  {% if not wishlist[0] and not wishlist[1] %}<p class="muted">You have everything the app knows how to use.</p>{% endif %}
+  {% for w in wishlist[0] %}
+  <details class="item"><summary><span>{{ w.name }}</span><span class="muted">+{{ w.gain|length }} exercise{{ 's' if w.gain|length != 1 }}</span></summary>
+    <p class="small">{{ w.gain|join(', ') }}</p><p class="small muted">Got one? {{ w.how }}</p></details>
+  {% endfor %}
+  {% for name, why in wishlist[1] %}
+  <details class="item"><summary><span>{{ name }}</span><span class="muted">upgrade</span></summary><p class="small">{{ why }}</p></details>
+  {% endfor %}
+</section>
+<section class="card">
+  <h2>Weights you can build</h2>
+  {% for k, t in [('barbell','Barbell'),('ez','EZ bar'),('db2','Pair of dumbbells (each)'),('db1','Single dumbbell'),('kb','Kettlebells')] %}{% if built[k] %}
+  <details><summary>{{ t }} <span class="muted">{{ built[k]|length }} options</span></summary>
+    <p class="small">{% for o in built[k] %}<span class="pill" title="{{ o.bar }} + {{ o.side }} on each side">{{ o.kg|kg }}</span>{% endfor %}</p></details>
+  {% endif %}{% endfor %}
+</section>
+{% endblock %}
+{% block js %}<script src="{{ asset('kit.js') }}"></script>
+<script>
+(function () {
+  var kit = {{ kit|tojson }}, box = document.getElementById('kit-json'), was = JSON.stringify(kit), dirty = document.getElementById('kit-dirty');
+  function keep() { box.value = JSON.stringify(kit); dirty.textContent = box.value === was ? 'No changes yet.' : 'You have changes that are not saved.'; dirty.classList.toggle('warn', box.value !== was); }
+  ['home', 'park', 'room'].forEach(function (p) { KitEditor(document.getElementById('kit-' + p), kit, { part: p, onChange: keep }); });
+  document.getElementById('kitform').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+  window.addEventListener('beforeunload', function (e) { if (box.value !== was && !window.__saving) { e.preventDefault(); e.returnValue = ''; } });
+  document.getElementById('kitform').addEventListener('submit', function () { window.__saving = true; });
+})();
+</script>{% endblock %}

@@ -1,0 +1,13 @@
+# Everything personal lives in these and must never be uploaded:
+# the database (profiles, workouts, weigh-ins), its backups, your own clips, the app's secret keys
+data/
+# your DuckDNS address and token
+.env
+# HTTPS certificates and Caddy's own state
+caddy/data/
+caddy/config/
+
+__pycache__/
+*.pyc
+.DS_Store
+*.zip

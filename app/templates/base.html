@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12151a">
+<title>{% block title %}Spotter{% endblock %}</title>
+<link rel="icon" href="/static/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spotter">
+<link rel="stylesheet" href="{{ asset('app.css') }}">
+<script src="{{ asset('settings.js') }}"></script>
+</head>
+<body>
+{% if u or shell %}
+<header>
+  <span class="hl"><button type="button" class="burger" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button><a class="brand" href="{{ '/' if u else '/app' }}">Spotter</a></span>
+  <span class="hr">{% if u %}<a class="who" href="/profile"><span class="lvl">Lv {{ lv.n }}</span> {{ u.name }}</a>{% else %}<span id="who"></span>{% endif %}</span>
+</header>
+<div id="menu" hidden>
+  <nav class="drawer" aria-label="Menu">
+    {% set path = request.url.path %}
+    <button type="button" class="btn ghost sm" id="menu-close">Close</button>
+    <a href="/" data-off="/app" class="{{ 'on' if path == '/' or path == '/app' }}">Home</a>
+    <a href="/plan" data-srv class="{{ 'on' if path.startswith('/plan') }}">Plan</a>
+    <a href="/exercises" data-srv class="{{ 'on' if path.startswith('/exercises') }}">Exercises</a>
+    <a href="/suggestions" data-srv class="{{ 'on' if path.startswith('/suggestions') }}">Ideas</a>
+    <a href="/progress" data-srv class="{{ 'on' if path.startswith('/progress') }}">Progress</a>
+    <a href="/body" data-off="/app#body" class="{{ 'on' if path.startswith('/body') }}">Body</a>
+    <a href="/equipment" data-srv class="{{ 'on' if path.startswith('/equipment') }}">Kit</a>
+    <a href="/reminders" data-srv class="{{ 'on' if path.startswith('/reminders') }}">Reminders</a>
+    <a href="/profile" data-srv class="{{ 'on' if path.startswith('/profile') }}">Profile</a>
+    <hr>
+    <a href="/who" id="menu-switch">Switch person</a>
+    <a href="#" data-settings role="button">Settings</a>
+    <p class="muted small" id="menu-note" hidden>The server cannot be reached. Home and Body still work from this phone. The greyed-out pages are only available when the server is on.</p>
+    <p class="muted small ver">Spotter version {{ app_version }}</p>
+  </nav>
+</div>
+{% endif %}
+<main class="{% block mainclass %}{% endblock %}">{% if note and u %}<p class="good flash">{{ note }}</p>{% endif %}{% block body %}{% endblock %}</main>
+<script>if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('svg.moves').forEach(function (s) { s.pauseAnimations(); });</script>
+<script>window.SPOTTER = { uid: {{ u.id if u else 'null' }}, server: {{ 'true' if u else 'false' }} };</script>
+<script src="{{ asset('sync.js') }}"></script>
+<script>document.addEventListener('toggle', function (e) { if (e.target.open) e.target.querySelectorAll('video').forEach(function (v) { v.play().catch(function () {}); }); }, true);</script>
+{% block js %}{% endblock %}
+</body>
+</html>

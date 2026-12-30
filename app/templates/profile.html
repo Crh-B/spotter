@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block mainclass %}cols{% endblock %}
+{% block body %}
+<h1>Profile</h1>
+{% if saved %}<p class="good">Saved.</p>{% endif %}
+<form method="post" class="card stack">
+  {% set p = u %}
+  {% include "_profile_fields.html" %}
+  <label>Stage
+    <select name="stage">{% for n, s in stages.items() %}<option value="{{ n }}" {{ 'selected' if u.stage == n }}>{{ s.name }}: {{ s.days }} sessions a week</option>{% endfor %}</select></label>
+  {% if lads %}
+  <fieldset><legend>Bodyweight exercise versions</legend>
+    <p class="muted small">Pick the version you can do for the target reps with good form. The app also moves these up or down from what you log, and you can change them mid-session with "Too hard" and "Too easy".</p>
+    {% for l in lads %}<label>{{ l.steps[-1].name if l.steps|length == 1 else l.steps[l.level].name }}
+      <select name="lvl_{{ l.slug }}">{% for v in l.steps %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == l.level }}>{{ loop.index }}. {{ v.name }}</option>{% endfor %}</select></label>{% endfor %}
+  </fieldset>
+  {% endif %}
+  <button class="btn">Save</button>
+</form>
+<a class="btn ghost" href="/reminders">Reminders</a>
+<form method="post" action="/profile/delete" onsubmit="return confirm('Delete {{ u.name }} and all of their history? This cannot be undone.')"><button class="btn ghost danger">Delete this person</button></form>
+{% endblock %}

@@ -1,0 +1,14 @@
+<label>Display name <input name="name" value="{{ p.name if p else '' }}" required></label>
+<div class="row2">
+  <label>Sex (sets starting weights)
+    <select name="sex"><option value="m" {{ 'selected' if p and p.sex=='m' }}>Male</option><option value="f" {{ 'selected' if p and p.sex=='f' }}>Female</option></select></label>
+  <label>Birth year <input name="birth_year" inputmode="numeric" value="{{ p.birth_year|int if p and p.birth_year else '' }}"></label>
+</div>
+<label>Height (cm) <input name="height_cm" inputmode="decimal" value="{{ p.height_cm|kg if p and p.height_cm else '' }}"></label>
+<label>Main goal
+  <select name="goal">{% for k, v in goals.items() %}<option value="{{ k }}" {{ 'selected' if p and p.goal==k }}>{{ v }}</option>{% endfor %}</select></label>
+<fieldset><legend>Focus areas (extra work gets added for these)</legend>
+  <div class="chips">{% for f in focus %}<label class="chip"><input type="checkbox" name="focus" value="{{ f }}" {{ 'checked' if f in mine }}> {{ f|capitalize }}</label>{% endfor %}</div>
+</fieldset>
+<label class="check"><input type="checkbox" name="spine_care" {{ 'checked' if p and p.spine_care }}>
+  <span>Avoid heavy barbell loading on the spine<br><small class="muted">Swaps back squats, barbell rows, overhead barbell press and barbell deadlifts for dumbbell and bodyweight versions.</small></span></label>

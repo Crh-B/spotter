@@ -1,0 +1,29 @@
+services:
+  spotter:
+    build: .
+    container_name: spotter
+    restart: unless-stopped
+    ports:
+      - "8085:8085"          # plain http, still works as before
+    environment:
+      - TZ=Europe/London
+      # - SECRET_KEY=        # optional; one is generated and stored in the data folder if unset
+    volumes:
+      - ./data:/data
+
+  # HTTPS front door. Needed for the offline mode on phones. Reads SPOTTER_DOMAIN and DUCKDNS_TOKEN from the .env file.
+  caddy:
+    build: ./caddy
+    container_name: spotter-caddy
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    environment:
+      - SPOTTER_DOMAIN=${SPOTTER_DOMAIN}
+      - DUCKDNS_TOKEN=${DUCKDNS_TOKEN}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    depends_on:
+      - spotter

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Reminders · Spotter{% endblock %}
+{% block mainclass %}cols{% endblock %}
+{% block body %}
+<h1>Reminders</h1>
+<p class="muted small">For {{ u.name }}. Two kinds: a nudge when you have gone a set number of days without a workout or weigh-in, and fixed-day reminders in your phone's calendar.</p>
+
+<section class="card">
+  <h2>1. Turn on notifications on this phone</h2>
+  {% if not ready %}<p class="advice hold small">Notifications are not available in this build of Spotter. Rebuild the container (docker compose up -d --build) so the notification library is installed.</p>{% endif %}
+  <p class="small" id="push-state">Checking this device…</p>
+  <button type="button" class="btn" id="push-on" hidden>Turn on notifications here</button>
+  <button type="button" class="btn ghost" id="push-off" hidden>Turn off on this phone</button>
+  <p class="muted small">On an iPhone this only works from the Spotter icon on your Home Screen (iOS 16.4 or later), not from a Safari tab. Each phone is turned on separately, and each person does it on their own phone while their name is selected.</p>
+  {% if phones %}<p class="small">Turned on for {{ u.name }}: {% for p in phones %}{{ p.device or 'a phone' }} (since {{ p.created[:10] }}){{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>2. Your reminders</h2>
+  {% if not rules %}<p class="muted small">None yet. Add one below.</p>{% endif %}
+  {% for x in rules %}
+  <div class="rem">
+    <p><b>After {{ x.r.days }} day{{ '' if x.r.days == 1 else 's' }} without {{ x.what }}</b> <span class="muted small">· sent at {{ x.r.at }}</span></p>
+    <div class="notif"><img src="/static/icon-192.png" alt=""><div><b>{{ x.title }}</b><span>{{ x.body }}</span></div></div>
+    <p class="muted small">{% if x.last %}Last {{ 'workout' if x.r.kind == 'workout' else 'weigh-in' }}: {{ x.last }}, {{ x.gap }} day{{ '' if x.gap == 1 else 's' }} ago.{% else %}Nothing logged yet, so it counts from the day you made this reminder.{% endif %}{% if x.r.last_sent %} Last sent {{ x.r.last_sent }}.{% endif %}</p>
+    <div class="row2"><form method="post" action="/reminders/{{ x.r.id }}/test"><button class="btn ghost sm">Test: send it now</button></form>
+    <form method="post" action="/reminders/{{ x.r.id }}/delete" onsubmit="return confirm('Delete this reminder?')"><button class="btn ghost sm">Delete</button></form></div>
+  </div>
+  {% endfor %}
+  <form method="post" action="/reminders/add" class="stack" id="rem-add">
+    <h3>Add a reminder</h3>
+    <div class="two"><label>After this many days<input name="days" type="number" inputmode="numeric" min="1" max="60" value="3"></label>
+    <label>Without<select name="kind">{% for k, v in kinds.items() %}<option value="{{ k }}" data-title="{{ v[1] }}" data-body="{{ v[2] }}">{{ v[0] }}</option>{% endfor %}</select></label></div>
+    <label>Time of day to send it<input type="time" name="at" value="18:00"></label>
+    <label>Your message <small class="muted">leave empty for the standard one</small><input name="message" maxlength="160" placeholder="Get off the sofa, the bar misses you"></label>
+    <p class="muted small">How it will look:</p>
+    <div class="notif" id="rem-preview"><img src="/static/icon-192.png" alt=""><div><b></b><span></span></div></div>
+    <button class="btn">Save reminder</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>How these work</h2>
+  <ul class="small">
+    <li>The server sends them, so it has to be switched on and connected to the internet at the time. If it is off, that reminder is sent the next time it is on, if it is still due.</li>
+    <li>A reminder repeats every so many days until you do the thing. "After 3 days" arrives on day 3, day 6, day 9 and so on.</li>
+    <li>Workout reminders stay quiet while your training is paused.</li>
+    <li>Test sends the real notification straight away, to every phone you have turned on.</li>
+  </ul>
+</section>
+
+<form method="get" action="/reminders.ics" class="card stack" id="calendar">
+  <h2>Fixed-day calendar reminders</h2>
+  <p class="muted small">Makes a repeating event with an alert for your phone's calendar, so the reminder arrives even when the server is off. Open this on the phone that should remind you, press the button, then choose Add to Calendar. To change or stop it later, edit or delete the event in your calendar.</p>
+  <div class="chips">{% for k, n in [('MO','Mon'),('TU','Tue'),('WE','Wed'),('TH','Thu'),('FR','Fri'),('SA','Sat'),('SU','Sun')] %}<label class="chip"><input type="checkbox" name="day" value="{{ k }}"> {{ n }}</label>{% endfor %}</div>
+  <div class="two"><label>Time<input type="time" name="time" value="18:00"></label><label>Length in minutes<input name="minutes" type="number" inputmode="numeric" min="5" max="240" value="45"></label></div>
+  <label>Your message<input name="message" maxlength="120" placeholder="Time to train"></label>
+  <button class="btn ghost">Make my reminders</button>
+</form>
+{% endblock %}
+{% block js %}<script>
+(function () {
+  // live preview of the reminder being written
+  var f = document.getElementById('rem-add'), pv = document.getElementById('rem-preview');
+  function preview() {
+    var o = f.kind.options[f.kind.selectedIndex];
+    pv.querySelector('b').textContent = o.dataset.title;
+    pv.querySelector('span').textContent = f.message.value.trim() || o.dataset.body.replace('{days}', f.days.value || '3');
+  }
+  ['input', 'change'].forEach(function (ev) { f.addEventListener(ev, preview); }); preview();
+
+  // notifications on this device
+  var state = document.getElementById('push-state'), on = document.getElementById('push-on'), off = document.getElementById('push-off');
+  var READY = {{ 'true' if ready else 'false' }};
+  function say(t) { state.textContent = t; }
+  function bytes(b64) {
+    var s = atob((b64 + '==='.slice((b64.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+  function device() {
+    var ua = navigator.userAgent;
+    return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows computer' : 'this device';
+  }
+  function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function show(sub) { on.hidden = !!sub; off.hidden = !sub; say(sub ? 'Notifications are on for this ' + device().replace('this device', 'device') + '.' : 'Notifications are off on this device.'); }
+  if (!READY) { say('Not available in this build.'); return; }
+  if (!window.isSecureContext) { say('Notifications need the https address. Open Spotter through its https link and try again.'); return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    say(/iPhone|iPad/.test(navigator.userAgent) ? 'Open Spotter from its Home Screen icon to turn notifications on. Safari tabs cannot receive them.' : 'This browser cannot receive notifications.'); return;
+  }
+  navigator.serviceWorker.ready.then(function (reg) {
+    reg.pushManager.getSubscription().then(function (sub) {
+      show(sub);
+      if (sub) post('/api/push/subscribe', { sub: sub.toJSON(), origin: location.origin, device: device() });   // keep it tied to whoever is selected now
+    });
+    on.addEventListener('click', function () {
+      say('Asking for permission…');
+      Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') { say('Permission was not given. Allow notifications for Spotter in your phone settings, then try again.'); return; }
+        return fetch('/api/push/key').then(function (r) { return r.json(); }).then(function (k) {
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(k.key) });
+        }).then(function (sub) {
+          return post('/api/push/subscribe', { sub: sub.toJSON(), origin: location.origin, device: device() }).then(function (r) {
+            if (r.ok) location.reload(); else say('The server did not accept this phone. Try again.');
+          });
+        });
+      }).catch(function (e) { say('Could not turn notifications on: ' + (e && e.message ? e.message : 'unknown reason') + '.'); });
+    });
+    off.addEventListener('click', function () {
+      reg.pushManager.getSubscription().then(function (sub) {
+        if (!sub) return show(null);
+        post('/api/push/unsubscribe', { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { location.reload(); });
+      });
+    });
+  });
+})();
+</script>{% endblock %}

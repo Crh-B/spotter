@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Exercises · Spotter{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<h1>Exercises <small class="muted">{{ total }} in the catalogue</small></h1>
+{% if title %}<p><a class="btn ghost sm" href="/exercises">&lsaquo; All areas and kit</a></p>{% else %}
+<section class="card">
+  <h2>By body area</h2>
+  <div class="exgrid pick">
+    {% for k, n, c in area_chips %}<a class="tile ok" href="/exercises?part={{ k }}#list"><b>{{ n }}</b><span class="muted small">{{ c }} exercise{{ '' if c == 1 else 's' }}</span></a>{% endfor %}
+    <a class="tile ok" href="/exercises?part=all#list"><b>Everything</b><span class="muted small">{{ total }} exercises</span></a>
+  </div>
+</section>
+<section class="card">
+  <h2>By kit</h2>
+  <div class="exgrid pick">
+    {% for k in kit_chips %}<a class="tile {{ 'ok' if k.own else 'no' }}" href="/exercises?kit={{ k.key }}#list"><b>{{ k.name }}</b><span class="muted small">{{ k.count }} exercise{{ '' if k.count == 1 else 's' }}</span>{% if not k.own %}<span class="state small">Not owned</span>{% endif %}</a>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if title %}
+<div class="exhead" id="list"><h2>{{ title }} <small class="muted">{{ count }}</small></h2>
+<div class="seg" role="group" aria-label="Layout"><button type="button" data-exview="grid">Grid</button><button type="button" data-exview="list">List</button></div></div>
+<p class="muted small">Tap an exercise to open it. <span class="key"><i class="k plan"></i> in your plan</span> <span class="key"><i class="k ok"></i> you can do it</span> <span class="key"><i class="k no"></i> not available</span></p>
+{% for heading, list in sections %}
+<section class="card">
+  <h2>{{ heading }} <small class="muted">{{ list|length }}</small></h2>
+  <div class="exgrid">
+  {% for e in list %}
+  {% set state = 'no' if e.missing or e.spine or e.cant else 'plan' if e.planned else 'ok' %}
+  <details class="tile {{ state }}">
+    <summary><b>{{ e.ex.name }}</b><span class="muted small">{{ e.ex.muscles.split(',')[0] }} · {{ e.ex.lo }}-{{ e.ex.hi }} {{ e.unit }}</span>
+      <span class="state small">{{ 'Needs kit' if e.missing else 'Back care' if e.spine else "Can't do" if e.cant else 'In your plan' if e.planned else 'Available' }}</span></summary>
+    <p class="small muted">{{ e.ex.muscles }} · {{ e.kit }}{% if bench(e.ex) %} · bench {{ bench(e.ex) }}{% endif %}</p>
+    {% if e.missing %}<p class="advice hold small">You would need: {{ e.missing|join(', ') }}. Tick it on the Kit page once you have it.</p>
+    {% elif e.spine %}<p class="advice hold small">Left out of your plan because back care is switched on in your profile.</p>
+    {% elif e.cant %}<p class="advice hold small">You said you can't do this one, so it is never put in your sessions.</p>
+    {% elif e.planned %}<p class="small good">In your plan: {{ e.planned|join(', ') }}{% if e.last %} · last done {{ e.last }}{% endif %}</p>
+    {% else %}<p class="small">Not in your plan at the moment{% if e.last %} · last done {{ e.last }}{% endif %}.</p>{% endif %}
+    {{ visual(e.ex.slug)|safe }}
+    <p class="small">{{ e.ex.cues }}</p>
+    {% if e.versions %}<p class="small muted">Easier to harder: {{ e.versions|join(' → ') }}.</p>{% endif %}
+    {% if not e.missing and not e.spine %}<div class="row2">
+      {% if not e.cant and not e.planned %}<form method="post" action="/plan/use/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">Put in my next session</button></form>{% endif %}
+      <form method="post" action="/cant/{{ e.ex.slug }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn ghost sm">{{ 'I can do this now' if e.cant else "I can't do this" }}</button></form>
+    </div>{% endif %}
+  </details>
+  {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% else %}
+<p class="muted small">Pick a body area or a piece of kit to see what you can do with it.</p>
+{% endif %}
+{% endblock %}
+{% block js %}<script>
+(function () {   // grid or list, remembered on this device
+  var KEY = 'spotter:exview', v = 'grid';
+  try { v = localStorage.getItem(KEY) === 'list' ? 'list' : 'grid'; } catch (e) {}
+  function draw() {
+    document.querySelectorAll('.exgrid').forEach(function (g) { g.classList.toggle('list', v === 'list'); });
+    document.querySelectorAll('[data-exview]').forEach(function (b) { b.classList.toggle('on', b.dataset.exview === v); b.setAttribute('aria-pressed', b.dataset.exview === v); });
+  }
+  document.querySelectorAll('[data-exview]').forEach(function (b) { b.addEventListener('click', function () { v = b.dataset.exview; try { localStorage.setItem(KEY, v); } catch (e) {} draw(); }); });
+  document.querySelectorAll('.exgrid details').forEach(function (d) { d.addEventListener('toggle', function () { if (d.open) d.scrollIntoView({ block: 'nearest' }); }); });
+  draw();
+})();
+</script>{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Spotter (offline){% endblock %}
+{% block body %}
+<div id="status" class="card status"></div>
+<div id="root"><p class="muted">Loading&hellip;</p></div>
+<noscript><p>Spotter needs JavaScript to work offline.</p></noscript>
+{% endblock %}
+{% block js %}<script src="{{ asset('offline.js') }}"></script>{% endblock %}
